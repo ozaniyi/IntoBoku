@@ -1,0 +1,124 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 01974e04c3a2be54086bd50af066e2ea, type: 3}
+  m_Name: Spell_Ay
+  m_EditorClassIdentifier: Assembly-CSharp::Game.Combat.SpellData
+  spellId: ay
+  displayName: Ay
+  kanjiSymbol: "\u6708"
+  spellType: 3
+  isStarterSpell: 0
+  damage: 10
+  shieldAmount: 0
+  healAmount: 0
+  stunPushbackPercent: 0
+  dotDamagePerTick: 6
+  dotDurationSeconds: 4
+  executeHpThreshold: 0.4
+  executeBonusDamage: 0
+  cooldownSeconds: 5.5
+  templateStrokes:
+  - points:
+    - {x: -0.26, y: 0.5}
+    - {x: -0.26, y: 0.3375}
+    - {x: -0.26, y: 0.175}
+    - {x: -0.26, y: 0.0124999955}
+    - {x: -0.26, y: -0.15}
+    - {x: -0.27999997, y: -0.23750001}
+    - {x: -0.29999998, y: -0.325}
+    - {x: -0.32, y: -0.4125}
+    - {x: -0.33999997, y: -0.5}
+  - points:
+    - {x: -0.26, y: 0.5}
+    - {x: -0.13, y: 0.5}
+    - {x: 0, y: 0.5}
+    - {x: 0.13, y: 0.5}
+    - {x: 0.26, y: 0.5}
+    - {x: 0.26, y: 0.25}
+    - {x: 0.26, y: 0}
+    - {x: 0.26, y: -0.25}
+    - {x: 0.26, y: -0.5}
+  - points:
+    - {x: -0.26, y: 0.22}
+    - {x: -0.08666666, y: 0.22}
+    - {x: 0.08666667, y: 0.22}
+    - {x: 0.26, y: 0.22}
+  - points:
+    - {x: -0.26, y: -0.06}
+    - {x: -0.08666666, y: -0.06}
+    - {x: 0.08666667, y: -0.06}
+    - {x: 0.26, y: -0.06}
+  additionalVariants:
+  - variantName: Hafif Genis
+    strokes:
+    - points:
+      - {x: -0.34, y: 0.5}
+      - {x: -0.34, y: 0.3375}
+      - {x: -0.34, y: 0.175}
+      - {x: -0.34, y: 0.0124999955}
+      - {x: -0.34, y: -0.15}
+      - {x: -0.35, y: -0.23750001}
+      - {x: -0.36, y: -0.325}
+      - {x: -0.37, y: -0.4125}
+      - {x: -0.38, y: -0.5}
+    - points:
+      - {x: -0.34, y: 0.5}
+      - {x: -0.17, y: 0.5}
+      - {x: 0, y: 0.5}
+      - {x: 0.17, y: 0.5}
+      - {x: 0.34, y: 0.5}
+      - {x: 0.34, y: 0.25}
+      - {x: 0.34, y: 0}
+      - {x: 0.34, y: -0.25}
+      - {x: 0.34, y: -0.5}
+    - points:
+      - {x: -0.34, y: 0.22}
+      - {x: -0.11333333, y: 0.22}
+      - {x: 0.113333344, y: 0.22}
+      - {x: 0.34, y: 0.22}
+    - points:
+      - {x: -0.34, y: -0.06}
+      - {x: -0.11333333, y: -0.06}
+      - {x: 0.113333344, y: -0.06}
+      - {x: 0.34, y: -0.06}
+  - variantName: Ince Uzun
+    strokes:
+    - points:
+      - {x: -0.2, y: 0.5}
+      - {x: -0.2, y: 0.3375}
+      - {x: -0.2, y: 0.175}
+      - {x: -0.2, y: 0.0124999955}
+      - {x: -0.2, y: -0.15}
+      - {x: -0.215, y: -0.23750001}
+      - {x: -0.22999999, y: -0.325}
+      - {x: -0.24499999, y: -0.4125}
+      - {x: -0.26, y: -0.5}
+    - points:
+      - {x: -0.2, y: 0.5}
+      - {x: -0.1, y: 0.5}
+      - {x: 0, y: 0.5}
+      - {x: 0.1, y: 0.5}
+      - {x: 0.2, y: 0.5}
+      - {x: 0.2, y: 0.25}
+      - {x: 0.2, y: 0}
+      - {x: 0.2, y: -0.25}
+      - {x: 0.2, y: -0.5}
+    - points:
+      - {x: -0.2, y: 0.22}
+      - {x: -0.06666666, y: 0.22}
+      - {x: 0.06666668, y: 0.22}
+      - {x: 0.2, y: 0.22}
+    - points:
+      - {x: -0.2, y: -0.06}
+      - {x: -0.06666666, y: -0.06}
+      - {x: 0.06666668, y: -0.06}
+      - {x: 0.2, y: -0.06}

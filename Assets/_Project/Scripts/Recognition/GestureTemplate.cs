@@ -10,6 +10,7 @@ namespace Game.Recognition
     {
         public string Name { get; }
         public Point2D[] Points { get; }
+        public int StrokeCount { get; }
 
         public bool IsValid => Points != null && Points.Length > 0;
 
@@ -19,6 +20,7 @@ namespace Game.Recognition
             int numPoints = PointCloudRecognizer.DefaultNumPoints)
         {
             Name = name ?? string.Empty;
+            StrokeCount = PointCloudRecognizer.CountStrokes(rawPoints);
             Points = rawPoints != null && rawPoints.Count > 0
                 ? PointCloudRecognizer.Normalize(rawPoints, numPoints)
                 : Array.Empty<Point2D>();

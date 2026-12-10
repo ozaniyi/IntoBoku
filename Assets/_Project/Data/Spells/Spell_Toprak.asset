@@ -1,0 +1,94 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 01974e04c3a2be54086bd50af066e2ea, type: 3}
+  m_Name: Spell_Toprak
+  m_EditorClassIdentifier: Assembly-CSharp::Game.Combat.SpellData
+  spellId: toprak
+  displayName: Toprak
+  kanjiSymbol: "\u571F"
+  spellType: 1
+  isStarterSpell: 1
+  damage: 0
+  shieldAmount: 1
+  healAmount: 0
+  stunPushbackPercent: 0
+  dotDamagePerTick: 0
+  dotDurationSeconds: 0
+  executeHpThreshold: 0.4
+  executeBonusDamage: 0
+  cooldownSeconds: 4
+  templateStrokes:
+  - points:
+    - {x: -0.3, y: 0.12}
+    - {x: -0.15, y: 0.12}
+    - {x: 0, y: 0.12}
+    - {x: 0.15, y: 0.12}
+    - {x: 0.3, y: 0.12}
+  - points:
+    - {x: 0, y: 0.5}
+    - {x: 0, y: 0.3}
+    - {x: 0, y: 0.099999994}
+    - {x: 0, y: -0.100000024}
+    - {x: 0, y: -0.3}
+    - {x: 0, y: -0.5}
+  - points:
+    - {x: -0.5, y: -0.5}
+    - {x: -0.3, y: -0.5}
+    - {x: -0.099999994, y: -0.5}
+    - {x: 0.100000024, y: -0.5}
+    - {x: 0.3, y: -0.5}
+    - {x: 0.5, y: -0.5}
+  additionalVariants:
+  - variantName: Genis
+    strokes:
+    - points:
+      - {x: -0.42, y: 0.12}
+      - {x: -0.21, y: 0.12}
+      - {x: 0, y: 0.12}
+      - {x: 0.21, y: 0.12}
+      - {x: 0.42, y: 0.12}
+    - points:
+      - {x: 0, y: 0.5}
+      - {x: 0, y: 0.3}
+      - {x: 0, y: 0.099999994}
+      - {x: 0, y: -0.100000024}
+      - {x: 0, y: -0.3}
+      - {x: 0, y: -0.5}
+    - points:
+      - {x: -0.68, y: -0.5}
+      - {x: -0.408, y: -0.5}
+      - {x: -0.13599999, y: -0.5}
+      - {x: 0.13600004, y: -0.5}
+      - {x: 0.40800002, y: -0.5}
+      - {x: 0.68, y: -0.5}
+  - variantName: Dar
+    strokes:
+    - points:
+      - {x: -0.22, y: 0.15}
+      - {x: -0.11, y: 0.15}
+      - {x: 0, y: 0.15}
+      - {x: 0.11, y: 0.15}
+      - {x: 0.22, y: 0.15}
+    - points:
+      - {x: 0, y: 0.5}
+      - {x: 0, y: 0.3}
+      - {x: 0, y: 0.099999994}
+      - {x: 0, y: -0.100000024}
+      - {x: 0, y: -0.3}
+      - {x: 0, y: -0.5}
+    - points:
+      - {x: -0.38, y: -0.5}
+      - {x: -0.228, y: -0.5}
+      - {x: -0.076, y: -0.5}
+      - {x: 0.07600002, y: -0.5}
+      - {x: 0.228, y: -0.5}
+      - {x: 0.38, y: -0.5}

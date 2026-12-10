@@ -7,6 +7,9 @@ namespace Game.Combat
     {
         Attack,
         Shield,
-        Stun
+        Stun,
+        Poison,
+        Heal,
+        Execute
     }
 }

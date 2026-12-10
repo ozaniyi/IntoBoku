@@ -1,0 +1,240 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using Game.Combat;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace Game.UI
+{
+    [Serializable]
+    public class SpellSlotView
+    {
+        public Text kanjiText;
+        public Text nameText;
+        public Image cooldownFillImage;
+        public Text cooldownText;
+        public Image backgroundImage;
+    }
+
+    /// <summary>
+    /// Thin horizontal dock right above the DrawingArea showing active spells
+    /// and their live cooldown overlay & remaining seconds.
+    /// </summary>
+    public class SpellDockUI : MonoBehaviour
+    {
+        [Header("References")]
+        [SerializeField] private DrawingPad drawingPad;
+        [SerializeField] private SpellCooldownManager cooldownManager;
+
+        [Header("Slots")]
+        [SerializeField] private List<SpellSlotView> slots = new List<SpellSlotView>();
+
+        [Header("Visual Tints")]
+        [SerializeField] private Color readyBackgroundColor = new Color(0.91f, 0.85f, 0.72f, 0.95f);
+        [SerializeField] private Color cooldownBackgroundColor = new Color(0.76f, 0.70f, 0.59f, 0.95f);
+
+        private readonly Dictionary<SpellData, SpellSlotView> _slotBySpell = new Dictionary<SpellData, SpellSlotView>();
+        private Font _kanjiFont;
+
+        private void Awake()
+        {
+            if (drawingPad == null)
+            {
+                drawingPad = FindFirstObjectByType<DrawingPad>();
+            }
+
+            if (cooldownManager == null)
+            {
+                cooldownManager = FindFirstObjectByType<SpellCooldownManager>();
+            }
+
+            TryInitializeKanjiFont();
+        }
+
+        private void OnEnable()
+        {
+            if (cooldownManager != null)
+            {
+                cooldownManager.OnCooldownUpdated += HandleCooldownUpdated;
+                cooldownManager.OnCooldownFinished += HandleCooldownFinished;
+                cooldownManager.OnCooldownsReset += RefreshAllSlots;
+            }
+        }
+
+        private void OnDisable()
+        {
+            if (cooldownManager != null)
+            {
+                cooldownManager.OnCooldownUpdated -= HandleCooldownUpdated;
+                cooldownManager.OnCooldownFinished -= HandleCooldownFinished;
+                cooldownManager.OnCooldownsReset -= RefreshAllSlots;
+            }
+        }
+
+        private void Start()
+        {
+            BindSpells();
+            RefreshAllSlots();
+        }
+
+        public void BindSpells()
+        {
+            _slotBySpell.Clear();
+            int spellCount = drawingPad != null && drawingPad.activeSpells != null
+                ? drawingPad.activeSpells.Count
+                : 0;
+
+            for (int i = 0; i < slots.Count; i++)
+            {
+                SpellSlotView slot = slots[i];
+                if (slot == null)
+                {
+                    continue;
+                }
+
+                bool hasSpell = i < spellCount && drawingPad.activeSpells[i] != null;
+                if (slot.backgroundImage != null)
+                {
+                    slot.backgroundImage.gameObject.SetActive(hasSpell);
+                }
+
+                if (!hasSpell)
+                {
+                    continue;
+                }
+
+                SpellData spell = drawingPad.activeSpells[i];
+                _slotBySpell[spell] = slot;
+
+                string glyph = ResolveKanjiGlyph(spell);
+                if (slot.kanjiText != null)
+                {
+                    if (_kanjiFont != null)
+                    {
+                        slot.kanjiText.font = _kanjiFont;
+                    }
+
+                    slot.kanjiText.text = glyph;
+
+                    if (slot.nameText != null)
+                    {
+                        slot.nameText.text = spell.displayName;
+                    }
+                }
+                else if (slot.nameText != null)
+                {
+                    if (_kanjiFont != null)
+                    {
+                        slot.nameText.font = _kanjiFont;
+                    }
+
+                    slot.nameText.text = string.IsNullOrEmpty(glyph)
+                        ? spell.displayName
+                        : $"{glyph}\n{spell.displayName}";
+                }
+            }
+        }
+
+        public void RefreshAllSlots()
+        {
+            foreach (KeyValuePair<SpellData, SpellSlotView> kvp in _slotBySpell)
+            {
+                SpellData spell = kvp.Key;
+                SpellSlotView slot = kvp.Value;
+                float remaining = cooldownManager != null ? cooldownManager.GetRemainingCooldown(spell) : 0f;
+                ApplySlotCooldown(slot, remaining, spell.cooldownSeconds);
+            }
+        }
+
+        private void HandleCooldownUpdated(SpellData spell, float remaining, float total)
+        {
+            if (spell != null && _slotBySpell.TryGetValue(spell, out SpellSlotView slot))
+            {
+                ApplySlotCooldown(slot, remaining, total);
+            }
+        }
+
+        private void HandleCooldownFinished(SpellData spell)
+        {
+            if (spell != null && _slotBySpell.TryGetValue(spell, out SpellSlotView slot))
+            {
+                ApplySlotCooldown(slot, 0f, spell.cooldownSeconds);
+            }
+        }
+
+        private void ApplySlotCooldown(SpellSlotView slot, float remaining, float total)
+        {
+            if (slot == null)
+            {
+                return;
+            }
+
+            bool onCooldown = remaining > 0f && total > 0f;
+            float normalized = onCooldown ? Mathf.Clamp01(remaining / total) : 0f;
+
+            if (slot.cooldownFillImage != null)
+            {
+                slot.cooldownFillImage.fillAmount = normalized;
+                slot.cooldownFillImage.enabled = onCooldown;
+            }
+
+            if (slot.cooldownText != null)
+            {
+                slot.cooldownText.enabled = onCooldown;
+                if (onCooldown)
+                {
+                    slot.cooldownText.text = $"{remaining.ToString("0.0", CultureInfo.InvariantCulture)}s";
+                }
+            }
+
+            if (slot.backgroundImage != null)
+            {
+                slot.backgroundImage.color = onCooldown ? cooldownBackgroundColor : readyBackgroundColor;
+            }
+        }
+
+        private void TryInitializeKanjiFont()
+        {
+            string[] candidates =
+            {
+                "Yu Gothic Bold",
+                "Yu Gothic UI Bold",
+                "Yu Gothic",
+                "Meiryo UI",
+                "MS Gothic"
+            };
+
+            try
+            {
+                _kanjiFont = Font.CreateDynamicFontFromOSFont(candidates, 54);
+            }
+            catch
+            {
+                _kanjiFont = null;
+            }
+        }
+
+        private static string ResolveKanjiGlyph(SpellData spell)
+        {
+            return !string.IsNullOrEmpty(spell.kanjiSymbol)
+                ? spell.kanjiSymbol
+                : GetGlyphHint(spell.spellId);
+        }
+
+        private static string GetGlyphHint(string spellId)
+        {
+            switch (spellId)
+            {
+                case "kesik": return "一";
+                case "toprak": return "土";
+                case "bastir": return "下";
+                case "alev": return "火";
+                case "ay": return "月";
+                case "nehir": return "川";
+                case "infaz": return "大";
+                default: return string.Empty;
+            }
+        }
+    }
+}

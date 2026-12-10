@@ -1,0 +1,100 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 01974e04c3a2be54086bd50af066e2ea, type: 3}
+  m_Name: Spell_Bastir
+  m_EditorClassIdentifier: Assembly-CSharp::Game.Combat.SpellData
+  spellId: bastir
+  displayName: "Bast\u0131r"
+  kanjiSymbol: "\u4E0B"
+  spellType: 2
+  isStarterSpell: 1
+  damage: 20
+  shieldAmount: 0
+  healAmount: 0
+  stunPushbackPercent: 0.5
+  dotDamagePerTick: 0
+  dotDurationSeconds: 0
+  executeHpThreshold: 0.4
+  executeBonusDamage: 0
+  cooldownSeconds: 6
+  templateStrokes:
+  - points:
+    - {x: -0.5, y: 0.5}
+    - {x: -0.3333333, y: 0.5}
+    - {x: -0.16666666, y: 0.5}
+    - {x: 0, y: 0.5}
+    - {x: 0.16666669, y: 0.5}
+    - {x: 0.3333333, y: 0.5}
+    - {x: 0.5, y: 0.5}
+  - points:
+    - {x: 0, y: 0.5}
+    - {x: 0, y: 0.3333333}
+    - {x: 0, y: 0.16666666}
+    - {x: 0, y: 0}
+    - {x: 0, y: -0.16666669}
+    - {x: 0, y: -0.3333333}
+    - {x: 0, y: -0.5}
+  - points:
+    - {x: 0, y: 0.14}
+    - {x: 0.085, y: 0.08}
+    - {x: 0.17, y: 0.02}
+    - {x: 0.255, y: -0.04}
+    - {x: 0.34, y: -0.1}
+  additionalVariants:
+  - variantName: Genis / Hizli
+    strokes:
+    - points:
+      - {x: -0.68, y: 0.5}
+      - {x: -0.45333332, y: 0.5}
+      - {x: -0.22666666, y: 0.5}
+      - {x: 0, y: 0.5}
+      - {x: 0.22666669, y: 0.5}
+      - {x: 0.45333332, y: 0.5}
+      - {x: 0.68, y: 0.5}
+    - points:
+      - {x: 0, y: 0.5}
+      - {x: 0, y: 0.3333333}
+      - {x: 0, y: 0.16666666}
+      - {x: 0, y: 0}
+      - {x: 0, y: -0.16666669}
+      - {x: 0, y: -0.3333333}
+      - {x: 0, y: -0.5}
+    - points:
+      - {x: 0, y: 0.18}
+      - {x: 0.12, y: 0.10000001}
+      - {x: 0.24, y: 0.020000003}
+      - {x: 0.35999998, y: -0.06}
+      - {x: 0.48, y: -0.14}
+  - variantName: Kisa / Dik (Ayrik Centik)
+    strokes:
+    - points:
+      - {x: -0.36, y: 0.5}
+      - {x: -0.24000001, y: 0.5}
+      - {x: -0.12, y: 0.5}
+      - {x: 0, y: 0.5}
+      - {x: 0.12000002, y: 0.5}
+      - {x: 0.24, y: 0.5}
+      - {x: 0.36, y: 0.5}
+    - points:
+      - {x: 0, y: 0.5}
+      - {x: 0, y: 0.3333333}
+      - {x: 0, y: 0.16666666}
+      - {x: 0, y: 0}
+      - {x: 0, y: -0.16666669}
+      - {x: 0, y: -0.3333333}
+      - {x: 0, y: -0.5}
+    - points:
+      - {x: 0.1, y: 0.14}
+      - {x: 0.16, y: 0.085}
+      - {x: 0.22, y: 0.030000001}
+      - {x: 0.28, y: -0.024999999}
+      - {x: 0.34, y: -0.08}

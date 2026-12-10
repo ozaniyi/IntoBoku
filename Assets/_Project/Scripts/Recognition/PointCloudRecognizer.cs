@@ -10,7 +10,8 @@ namespace Game.Recognition
     public sealed class PointCloudRecognizer
     {
         public const int DefaultNumPoints = 32;
-        public const float DefaultMatchThreshold = 0.70f;
+        public const float DefaultMatchThreshold = 0.62f;
+        public const float DefaultStrokeMismatchPenalty = 0.15f;
 
         private const float Epsilon = 1e-6f;
         private const float GreedyExponent = 0.50f;
@@ -18,10 +19,12 @@ namespace Game.Recognition
 
         public int NumPoints { get; }
         public float MatchThreshold { get; }
+        public float StrokeMismatchPenalty { get; }
 
         public PointCloudRecognizer(
             float matchThreshold = DefaultMatchThreshold,
-            int numPoints = DefaultNumPoints)
+            int numPoints = DefaultNumPoints,
+            float strokeMismatchPenalty = DefaultStrokeMismatchPenalty)
         {
             if (numPoints < 2)
             {
@@ -30,6 +33,7 @@ namespace Game.Recognition
 
             MatchThreshold = Clamp01(matchThreshold);
             NumPoints = numPoints;
+            StrokeMismatchPenalty = Clamp01(strokeMismatchPenalty);
         }
 
         /// <summary>
@@ -39,7 +43,80 @@ namespace Game.Recognition
             IReadOnlyList<Point2D> candidatePoints,
             IReadOnlyList<GestureTemplate> templates)
         {
-            return Classify(candidatePoints, templates, MatchThreshold, NumPoints);
+            return Classify(candidatePoints, templates, MatchThreshold, NumPoints, StrokeMismatchPenalty);
+        }
+
+        /// <summary>
+        /// Evaluates raw candidate points against every template and returns individual scores in template order.
+        /// </summary>
+        public RecognitionResult[] ScoreAll(
+            IReadOnlyList<Point2D> candidatePoints,
+            IReadOnlyList<GestureTemplate> templates)
+        {
+            return ScoreAll(candidatePoints, templates, MatchThreshold, NumPoints, StrokeMismatchPenalty);
+        }
+
+        /// <summary>
+        /// Static entry point returning individual scores for every template in order.
+        /// </summary>
+        public static RecognitionResult[] ScoreAll(
+            IReadOnlyList<Point2D> candidatePoints,
+            IReadOnlyList<GestureTemplate> templates,
+            float matchThreshold = DefaultMatchThreshold,
+            int numPoints = DefaultNumPoints,
+            float strokeMismatchPenalty = DefaultStrokeMismatchPenalty)
+        {
+            if (templates == null || templates.Count == 0)
+            {
+                return Array.Empty<RecognitionResult>();
+            }
+
+            RecognitionResult[] results = new RecognitionResult[templates.Count];
+            if (candidatePoints == null || candidatePoints.Count == 0)
+            {
+                for (int i = 0; i < templates.Count; i++)
+                {
+                    string name = templates[i] != null ? templates[i].Name : string.Empty;
+                    results[i] = new RecognitionResult(name, 0f, false);
+                }
+
+                return results;
+            }
+
+            Point2D[] normalizedCandidate = Normalize(candidatePoints, numPoints);
+            int candidateStrokeCount = CountStrokes(candidatePoints);
+            float threshold = Clamp01(matchThreshold);
+            float penalty = Clamp01(strokeMismatchPenalty);
+
+            for (int i = 0; i < templates.Count; i++)
+            {
+                GestureTemplate template = templates[i];
+                if (template == null || !template.IsValid || normalizedCandidate.Length == 0)
+                {
+                    string name = template != null ? template.Name : string.Empty;
+                    results[i] = new RecognitionResult(name, 0f, false);
+                    continue;
+                }
+
+                Point2D[] templatePoints = template.Points.Length == numPoints
+                    ? template.Points
+                    : Normalize(template.Points, numPoints);
+
+                float distance = GreedyCloudMatch(normalizedCandidate, templatePoints);
+                float score = float.IsInfinity(distance) ? 0f : DistanceToScore(distance, numPoints);
+
+                int templateStrokeCount = template.StrokeCount > 0
+                    ? template.StrokeCount
+                    : CountStrokes(template.Points);
+                if (candidateStrokeCount != templateStrokeCount)
+                {
+                    score = Clamp01(score - penalty);
+                }
+
+                results[i] = new RecognitionResult(template.Name, score, score >= threshold);
+            }
+
+            return results;
         }
 
         /// <summary>
@@ -49,51 +126,50 @@ namespace Game.Recognition
             IReadOnlyList<Point2D> candidatePoints,
             IReadOnlyList<GestureTemplate> templates,
             float matchThreshold = DefaultMatchThreshold,
-            int numPoints = DefaultNumPoints)
+            int numPoints = DefaultNumPoints,
+            float strokeMismatchPenalty = DefaultStrokeMismatchPenalty)
         {
-            if (candidatePoints == null || candidatePoints.Count == 0 ||
-                templates == null || templates.Count == 0)
+            RecognitionResult[] scores = ScoreAll(
+                candidatePoints,
+                templates,
+                matchThreshold,
+                numPoints,
+                strokeMismatchPenalty);
+
+            if (scores.Length == 0)
             {
                 return RecognitionResult.None;
             }
 
-            Point2D[] normalizedCandidate = Normalize(candidatePoints, numPoints);
-            if (normalizedCandidate.Length == 0)
+            RecognitionResult best = scores[0];
+            for (int i = 1; i < scores.Length; i++)
             {
-                return RecognitionResult.None;
-            }
-
-            float threshold = Clamp01(matchThreshold);
-            float bestDistance = float.PositiveInfinity;
-            GestureTemplate bestTemplate = null;
-
-            for (int i = 0; i < templates.Count; i++)
-            {
-                GestureTemplate template = templates[i];
-                if (template == null || !template.IsValid)
+                if (scores[i].Score > best.Score)
                 {
-                    continue;
-                }
-
-                Point2D[] templatePoints = template.Points.Length == numPoints
-                    ? template.Points
-                    : Normalize(template.Points, numPoints);
-
-                float distance = GreedyCloudMatch(normalizedCandidate, templatePoints);
-                if (distance < bestDistance)
-                {
-                    bestDistance = distance;
-                    bestTemplate = template;
+                    best = scores[i];
                 }
             }
 
-            if (bestTemplate == null || float.IsInfinity(bestDistance))
+            return best;
+        }
+
+        /// <summary>
+        /// Counts the number of distinct StrokeIds present in a point sequence.
+        /// </summary>
+        public static int CountStrokes(IReadOnlyList<Point2D> points)
+        {
+            if (points == null || points.Count == 0)
             {
-                return RecognitionResult.None;
+                return 0;
             }
 
-            float score = DistanceToScore(bestDistance, numPoints);
-            return new RecognitionResult(bestTemplate.Name, score, score >= threshold);
+            HashSet<int> strokeIds = new HashSet<int>();
+            for (int i = 0; i < points.Count; i++)
+            {
+                strokeIds.Add(points[i].StrokeId);
+            }
+
+            return strokeIds.Count;
         }
 
         /// <summary>
