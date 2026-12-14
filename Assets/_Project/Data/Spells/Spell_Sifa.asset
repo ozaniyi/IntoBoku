@@ -1,0 +1,76 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 01974e04c3a2be54086bd50af066e2ea, type: 3}
+  m_Name: Spell_Sifa
+  m_EditorClassIdentifier: Assembly-CSharp::Game.Combat.SpellData
+  spellId: sifa
+  displayName: "\u015Eifa"
+  kanjiSymbol: "\u5341"
+  spellType: 4
+  isStarterSpell: 0
+  damage: 0
+  shieldAmount: 0
+  healAmount: 20
+  stunPushbackPercent: 0
+  dotDamagePerTick: 0
+  dotDurationSeconds: 0
+  executeHpThreshold: 0.4
+  executeBonusDamage: 0
+  cooldownSeconds: 9
+  templateStrokes:
+  - points:
+    - {x: -0.5, y: 0}
+    - {x: -0.3, y: 0}
+    - {x: -0.099999994, y: 0}
+    - {x: 0.100000024, y: 0}
+    - {x: 0.3, y: 0}
+    - {x: 0.5, y: 0}
+  - points:
+    - {x: 0, y: 0.5}
+    - {x: 0, y: 0.3}
+    - {x: 0, y: 0.099999994}
+    - {x: 0, y: -0.100000024}
+    - {x: 0, y: -0.3}
+    - {x: 0, y: -0.5}
+  additionalVariants:
+  - variantName: Uzun Dikey / Kisa Yatay
+    strokes:
+    - points:
+      - {x: -0.32, y: 0}
+      - {x: -0.19199999, y: 0}
+      - {x: -0.063999996, y: 0}
+      - {x: 0.06400001, y: 0}
+      - {x: 0.192, y: 0}
+      - {x: 0.32, y: 0}
+    - points:
+      - {x: 0, y: 0.5}
+      - {x: 0, y: 0.3}
+      - {x: 0, y: 0.099999994}
+      - {x: 0, y: -0.100000024}
+      - {x: 0, y: -0.3}
+      - {x: 0, y: -0.5}
+  - variantName: Genis Yatay / Ustten Kesisen
+    strokes:
+    - points:
+      - {x: -0.62, y: 0.14}
+      - {x: -0.372, y: 0.14}
+      - {x: -0.12399999, y: 0.14}
+      - {x: 0.12400003, y: 0.14}
+      - {x: 0.372, y: 0.14}
+      - {x: 0.62, y: 0.14}
+    - points:
+      - {x: 0, y: 0.5}
+      - {x: 0, y: 0.3}
+      - {x: 0, y: 0.099999994}
+      - {x: 0, y: -0.100000024}
+      - {x: 0, y: -0.3}
+      - {x: 0, y: -0.5}

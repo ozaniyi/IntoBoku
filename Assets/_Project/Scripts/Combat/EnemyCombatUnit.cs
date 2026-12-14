@@ -50,6 +50,7 @@ namespace Game.Combat
 
         public event Action<EnemyData> OnEnemyInitialized;
         public event Action<int, int> OnHealthChanged;
+        public event Action<int, bool, bool> OnDamaged;
         public event Action<float> OnAttackProgressChanged;
         public event Action<int> OnAttackTriggered;
         public event Action<bool> OnPoisonStateChanged;
@@ -65,6 +66,15 @@ namespace Game.Combat
         private float _poisonTickAccumulator;
         private bool _isEnraged;
         private bool _isCombatActive = true;
+
+        private float _recoilTimer;
+        private float _recoilDuration;
+        private float _recoilDistance;
+        private float _recoilDirX;
+
+        private float _lungeTimer;
+        private float _lungeDuration;
+        private float _lungeDistance;
 
         private Vector3 _basePosition;
         private Vector3 _baseScale;
@@ -92,17 +102,18 @@ namespace Game.Combat
         private void Update()
         {
             UpdateHitFlash();
+            UpdateMotionTimers();
 
             if (!_isCombatActive || IsDead)
             {
-                ResetTelegraphTransform();
+                ApplyCombinedTransform();
                 return;
             }
 
             UpdatePoison();
             if (IsDead)
             {
-                ResetTelegraphTransform();
+                ApplyCombinedTransform();
                 return;
             }
 
@@ -114,7 +125,7 @@ namespace Game.Combat
             if (_attackTimer >= attackInterval)
             {
                 _attackTimer = 0f;
-                ResetTelegraphTransform();
+                ApplyCombinedTransform();
                 ApplyCurrentVisualColor();
                 OnAttackProgressChanged?.Invoke(0f);
                 OnAttackTriggered?.Invoke(attackDamage);
@@ -122,7 +133,11 @@ namespace Game.Combat
             else
             {
                 OnAttackProgressChanged?.Invoke(AttackProgress);
-                UpdateTelegraphVisuals();
+                ApplyCombinedTransform();
+                if (IsTelegraphing)
+                {
+                    ApplyCurrentVisualColor();
+                }
             }
         }
 
@@ -170,6 +185,8 @@ namespace Game.Combat
             _currentHp = maxHp;
             _attackTimer = 0f;
             _hitFlashTimer = 0f;
+            _recoilTimer = 0f;
+            _lungeTimer = 0f;
             _poisonDamagePerTick = 0;
             _poisonRemaining = 0f;
             _poisonTickAccumulator = 0f;
@@ -204,13 +221,15 @@ namespace Game.Combat
                 return;
             }
 
-            int effectiveDamage = (!ignoreArmor && FlatArmor > 0)
+            bool wasMitigatedByArmor = !ignoreArmor && FlatArmor > 0;
+            int effectiveDamage = wasMitigatedByArmor
                 ? Mathf.Max(1, amount - FlatArmor)
                 : amount;
 
             _currentHp = Mathf.Max(0, _currentHp - effectiveDamage);
             TriggerHitFlash();
             CheckEnrageTrigger();
+            OnDamaged?.Invoke(effectiveDamage, ignoreArmor, wasMitigatedByArmor);
             OnHealthChanged?.Invoke(_currentHp, maxHp);
 
             if (_currentHp <= 0)
@@ -310,23 +329,76 @@ namespace Game.Combat
             }
         }
 
-        private void UpdateTelegraphVisuals()
+        /// <summary>
+        /// Triggers a brief upward/sideways recoil shake when struck.
+        /// </summary>
+        public void TriggerRecoil(float distance = 0.32f, float duration = 0.14f)
         {
-            if (!IsTelegraphing)
+            _recoilDistance = distance;
+            _recoilDuration = Mathf.Max(0.02f, duration);
+            _recoilTimer = _recoilDuration;
+            _recoilDirX = UnityEngine.Random.value < 0.5f ? -1f : 1f;
+        }
+
+        /// <summary>
+        /// Triggers a quick downward lunge toward the player when attacking.
+        /// </summary>
+        public void TriggerAttackLunge(float distance = 0.85f, float duration = 0.22f)
+        {
+            _lungeDistance = distance;
+            _lungeDuration = Mathf.Max(0.05f, duration);
+            _lungeTimer = _lungeDuration;
+        }
+
+        private void UpdateMotionTimers()
+        {
+            if (_recoilTimer > 0f)
             {
-                ResetTelegraphTransform();
+                _recoilTimer = Mathf.Max(0f, _recoilTimer - Time.deltaTime);
+            }
+
+            if (_lungeTimer > 0f)
+            {
+                _lungeTimer = Mathf.Max(0f, _lungeTimer - Time.deltaTime);
+            }
+        }
+
+        private void ApplyCombinedTransform()
+        {
+            if (!_baseTransformCaptured)
+            {
                 return;
             }
 
-            float t = Mathf.InverseLerp(telegraphThreshold, 1f, AttackProgress);
-            float pulse = 1f + telegraphScaleBoost * (0.5f + 0.5f * Mathf.Sin(Time.time * 26f)) + (0.04f * t);
-            transform.localScale = new Vector3(_baseScale.x * pulse, _baseScale.y * pulse, _baseScale.z);
+            Vector3 offset = Vector3.zero;
+            float scaleMultiplier = 1f;
 
-            float shakeX = Mathf.Sin(Time.time * 52f) * telegraphShakeAmplitude * (0.5f + 0.5f * t);
-            float shakeY = Mathf.Cos(Time.time * 44f) * telegraphShakeAmplitude * 0.45f;
-            transform.position = _basePosition + new Vector3(shakeX, shakeY, 0f);
+            if (IsTelegraphing)
+            {
+                float t = Mathf.InverseLerp(telegraphThreshold, 1f, AttackProgress);
+                scaleMultiplier = 1f + telegraphScaleBoost * (0.5f + 0.5f * Mathf.Sin(Time.time * 26f)) + (0.04f * t);
+                offset.x += Mathf.Sin(Time.time * 52f) * telegraphShakeAmplitude * (0.5f + 0.5f * t);
+                offset.y += Mathf.Cos(Time.time * 44f) * telegraphShakeAmplitude * 0.45f;
+            }
 
-            ApplyCurrentVisualColor();
+            if (_recoilTimer > 0f && _recoilDuration > 0f)
+            {
+                float norm = _recoilTimer / _recoilDuration; // 1 -> 0
+                float wave = Mathf.Sin(norm * Mathf.PI);
+                offset.y += wave * _recoilDistance;
+                offset.x += Mathf.Sin(norm * Mathf.PI * 3f) * _recoilDistance * 0.45f * _recoilDirX;
+            }
+
+            if (_lungeTimer > 0f && _lungeDuration > 0f)
+            {
+                float progress = 1f - (_lungeTimer / _lungeDuration); // 0 -> 1
+                float curve = Mathf.Sin(progress * Mathf.PI);
+                offset.y -= curve * _lungeDistance;
+                scaleMultiplier *= 1f + 0.08f * curve;
+            }
+
+            transform.position = _basePosition + offset;
+            transform.localScale = new Vector3(_baseScale.x * scaleMultiplier, _baseScale.y * scaleMultiplier, _baseScale.z);
         }
 
         private void ResetTelegraphTransform()
@@ -336,6 +408,8 @@ namespace Game.Combat
                 return;
             }
 
+            _recoilTimer = 0f;
+            _lungeTimer = 0f;
             transform.position = _basePosition;
             transform.localScale = _baseScale;
         }

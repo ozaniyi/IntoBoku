@@ -248,6 +248,7 @@ MonoBehaviour:
   resultPanel: {fileID: 945989919}
   resultTitleText: {fileID: 946702189}
   restartButton: {fileID: 1321861956}
+  restartButtonLabel: {fileID: 0}
   victoryTextColor: {r: 0.15, g: 0.48, b: 0.19, a: 1}
   defeatTextColor: {r: 0.68, g: 0.14, b: 0.14, a: 1}
 --- !u!114 &65572692
@@ -876,7 +877,7 @@ MonoBehaviour:
     m_HorizontalOverflow: 1
     m_VerticalOverflow: 1
     m_LineSpacing: 1
-  m_Text: "\u5DDD"
+  m_Text: "\u5341"
 --- !u!222 &328447272
 CanvasRenderer:
   m_ObjectHideFlags: 0
@@ -1767,7 +1768,7 @@ GameObject:
   - component: {fileID: 695213338}
   - component: {fileID: 695213337}
   m_Layer: 0
-  m_Name: SpellSlot_5_nehir
+  m_Name: SpellSlot_5_sifa
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -3139,7 +3140,7 @@ MonoBehaviour:
     m_HorizontalOverflow: 1
     m_VerticalOverflow: 1
     m_LineSpacing: 1
-  m_Text: Nehir
+  m_Text: "\u015Eifa"
 --- !u!222 &1247330509
 CanvasRenderer:
   m_ObjectHideFlags: 0
@@ -3845,7 +3846,7 @@ MonoBehaviour:
     m_HorizontalOverflow: 1
     m_VerticalOverflow: 1
     m_LineSpacing: 1
-  m_Text: "\u6708"
+  m_Text: "\u5929"
 --- !u!222 &1480448618
 CanvasRenderer:
   m_ObjectHideFlags: 0
@@ -4852,6 +4853,7 @@ MonoBehaviour:
   - {fileID: 11400000, guid: e56506b625e012d4d9999f9465d3f4b6, type: 2}
   - {fileID: 11400000, guid: e732c167b5474294790c4e100eeaa40a, type: 2}
   startingEnemyIndex: 0
+  isManagedByRun: 0
 --- !u!114 &1863843111
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -4949,7 +4951,7 @@ MonoBehaviour:
     m_HorizontalOverflow: 1
     m_VerticalOverflow: 1
     m_LineSpacing: 1
-  m_Text: Ay
+  m_Text: Zehir
 --- !u!222 &1905064423
 CanvasRenderer:
   m_ObjectHideFlags: 0
@@ -5889,7 +5891,7 @@ GameObject:
   - component: {fileID: 2138850976}
   - component: {fileID: 2138850975}
   m_Layer: 0
-  m_Name: SpellSlot_4_ay
+  m_Name: SpellSlot_4_zehir
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0

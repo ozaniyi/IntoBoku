@@ -1,0 +1,253 @@
+using System;
+using Game.Audio;
+using Game.Combat;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.UI;
+
+namespace Game.UI
+{
+    /// <summary>
+    /// Top-right Pause button (||), ESC toggle, Time.timeScale freezing, DrawingPad input lock,
+    /// live SFX volume slider (persisted via PlayerPrefs), Codex access, and Return to Main Menu.
+    /// </summary>
+    public class PauseMenuUI : MonoBehaviour
+    {
+        [Header("HUD Trigger & Panel")]
+        [SerializeField] private Button pauseToggleButton;
+        [SerializeField] private GameObject pausePanelRoot;
+
+        [Header("Menu Controls")]
+        [SerializeField] private Button resumeButton;
+        [SerializeField] private Button codexButton;
+        [SerializeField] private Slider sfxVolumeSlider;
+        [SerializeField] private Text sfxVolumeLabel;
+        [SerializeField] private Button mainMenuButton;
+
+        [Header("System References")]
+        [SerializeField] private DrawingPad drawingPad;
+        [SerializeField] private ProceduralSfxManager sfxManager;
+        [SerializeField] private SpellCodexUI spellCodexUI;
+
+        public bool IsPaused => _isPaused;
+
+        private bool _isPaused;
+        private bool _canPause;
+        private bool _wasDrawingPadEnabled;
+
+        private Action _onOpenCodex;
+        private Action _onReturnToMainMenu;
+
+        private void Awake()
+        {
+            if (drawingPad == null) drawingPad = FindFirstObjectByType<DrawingPad>();
+            if (sfxManager == null) sfxManager = FindFirstObjectByType<ProceduralSfxManager>();
+            if (spellCodexUI == null) spellCodexUI = FindFirstObjectByType<SpellCodexUI>(FindObjectsInactive.Include);
+
+            if (pausePanelRoot != null)
+            {
+                pausePanelRoot.SetActive(false);
+            }
+        }
+
+        private void OnEnable()
+        {
+            if (pauseToggleButton != null) pauseToggleButton.onClick.AddListener(HandlePauseButtonClicked);
+            if (resumeButton != null) resumeButton.onClick.AddListener(HandleResumeClicked);
+            if (codexButton != null) codexButton.onClick.AddListener(HandleCodexClicked);
+            if (mainMenuButton != null) mainMenuButton.onClick.AddListener(HandleMainMenuClicked);
+            if (sfxVolumeSlider != null) sfxVolumeSlider.onValueChanged.AddListener(HandleVolumeChanged);
+        }
+
+        private void OnDisable()
+        {
+            if (pauseToggleButton != null) pauseToggleButton.onClick.RemoveListener(HandlePauseButtonClicked);
+            if (resumeButton != null) resumeButton.onClick.RemoveListener(HandleResumeClicked);
+            if (codexButton != null) codexButton.onClick.RemoveListener(HandleCodexClicked);
+            if (mainMenuButton != null) mainMenuButton.onClick.RemoveListener(HandleMainMenuClicked);
+            if (sfxVolumeSlider != null) sfxVolumeSlider.onValueChanged.RemoveListener(HandleVolumeChanged);
+        }
+
+        private void OnDestroy()
+        {
+            if (_isPaused)
+            {
+                Time.timeScale = 1f;
+            }
+        }
+
+        private void Update()
+        {
+            Keyboard kb = Keyboard.current;
+            if (kb == null || !kb.escapeKey.wasPressedThisFrame)
+            {
+                return;
+            }
+
+            if (spellCodexUI != null && spellCodexUI.IsOpen)
+            {
+                ProceduralSfxManager.PlayUiClickGlobal();
+                spellCodexUI.Hide();
+                return;
+            }
+
+            if (!_canPause)
+            {
+                return;
+            }
+
+            if (_isPaused)
+            {
+                Resume();
+            }
+            else
+            {
+                Pause();
+            }
+        }
+
+        public void ConfigureCallbacks(Action onOpenCodex, Action onReturnToMainMenu)
+        {
+            _onOpenCodex = onOpenCodex;
+            _onReturnToMainMenu = onReturnToMainMenu;
+        }
+
+        public void SetPauseAvailable(bool available)
+        {
+            _canPause = available;
+            if (pauseToggleButton != null)
+            {
+                pauseToggleButton.gameObject.SetActive(available);
+            }
+
+            if (!available && _isPaused)
+            {
+                ForceCloseWithoutRestoringPad();
+            }
+        }
+
+        public void Pause()
+        {
+            if (_isPaused || !_canPause)
+            {
+                return;
+            }
+
+            _isPaused = true;
+            Time.timeScale = 0f;
+
+            if (drawingPad != null)
+            {
+                _wasDrawingPadEnabled = drawingPad.enabled;
+                drawingPad.CancelCurrentGesture();
+                drawingPad.enabled = false;
+            }
+
+            SyncVolumeUi();
+
+            if (pausePanelRoot != null)
+            {
+                pausePanelRoot.SetActive(true);
+            }
+        }
+
+        public void Resume()
+        {
+            if (!_isPaused)
+            {
+                return;
+            }
+
+            _isPaused = false;
+            Time.timeScale = 1f;
+
+            if (pausePanelRoot != null)
+            {
+                pausePanelRoot.SetActive(false);
+            }
+
+            if (drawingPad != null)
+            {
+                drawingPad.enabled = _wasDrawingPadEnabled;
+            }
+        }
+
+        public void ForceCloseWithoutRestoringPad()
+        {
+            _isPaused = false;
+            Time.timeScale = 1f;
+            if (pausePanelRoot != null)
+            {
+                pausePanelRoot.SetActive(false);
+            }
+        }
+
+        private void HandlePauseButtonClicked()
+        {
+            ProceduralSfxManager.PlayUiClickGlobal();
+            if (_isPaused)
+            {
+                Resume();
+            }
+            else
+            {
+                Pause();
+            }
+        }
+
+        private void HandleResumeClicked()
+        {
+            ProceduralSfxManager.PlayUiClickGlobal();
+            Resume();
+        }
+
+        private void HandleCodexClicked()
+        {
+            ProceduralSfxManager.PlayUiClickGlobal();
+            _onOpenCodex?.Invoke();
+        }
+
+        private void HandleMainMenuClicked()
+        {
+            ProceduralSfxManager.PlayUiClickGlobal();
+            ForceCloseWithoutRestoringPad();
+            _onReturnToMainMenu?.Invoke();
+        }
+
+        private void HandleVolumeChanged(float value)
+        {
+            if (sfxManager == null)
+            {
+                sfxManager = ProceduralSfxManager.Instance;
+            }
+
+            sfxManager?.SetMasterVolume(value);
+            UpdateVolumeLabel(value);
+        }
+
+        private void SyncVolumeUi()
+        {
+            if (sfxManager == null)
+            {
+                sfxManager = ProceduralSfxManager.Instance;
+            }
+
+            float vol = sfxManager != null ? sfxManager.MasterVolume : 0.65f;
+            if (sfxVolumeSlider != null)
+            {
+                sfxVolumeSlider.SetValueWithoutNotify(vol);
+            }
+
+            UpdateVolumeLabel(vol);
+        }
+
+        private void UpdateVolumeLabel(float volume)
+        {
+            if (sfxVolumeLabel != null)
+            {
+                int pct = Mathf.RoundToInt(Mathf.Clamp01(volume) * 100f);
+                sfxVolumeLabel.text = $"Ses Seviyesi: %{pct}";
+            }
+        }
+    }
+}

@@ -1,3 +1,5 @@
+using System;
+using Game.Audio;
 using Game.Combat;
 using UnityEngine;
 using UnityEngine.UI;
@@ -37,8 +39,11 @@ namespace Game.UI
         [SerializeField] private GameObject resultPanel;
         [SerializeField] private Text resultTitleText;
         [SerializeField] private Button restartButton;
+        [SerializeField] private Text restartButtonLabel;
         [SerializeField] private Color victoryTextColor = new Color(0.15f, 0.48f, 0.19f, 1f);
         [SerializeField] private Color defeatTextColor = new Color(0.68f, 0.14f, 0.14f, 1f);
+
+        private Action _customResultAction;
 
         private void Awake()
         {
@@ -57,10 +62,17 @@ namespace Game.UI
                 enemy = FindFirstObjectByType<EnemyCombatUnit>();
             }
 
+            if (restartButtonLabel == null && restartButton != null)
+            {
+                restartButtonLabel = restartButton.GetComponentInChildren<Text>(true);
+            }
+
             if (resultPanel != null)
             {
                 resultPanel.SetActive(false);
             }
+
+            RefreshTestControlsVisibility();
         }
 
         private void OnEnable()
@@ -123,6 +135,8 @@ namespace Game.UI
 
         private void Start()
         {
+            RefreshTestControlsVisibility();
+
             if (combatController != null)
             {
                 HandlePlayerHealthChanged(combatController.CurrentPlayerHp, combatController.MaxPlayerHp);
@@ -134,6 +148,50 @@ namespace Game.UI
                 RefreshEnemyInfoLabel();
                 HandleEnemyHealthChanged(enemy.CurrentHp, enemy.MaxHp);
                 HandleEnemyAttackProgressChanged(enemy.AttackProgress);
+            }
+        }
+
+        /// <summary>
+        /// Hides standalone test controls (Next Enemy button) when running inside RunManager.
+        /// </summary>
+        public void RefreshTestControlsVisibility()
+        {
+            if (nextEnemyButton != null && combatController != null)
+            {
+                nextEnemyButton.gameObject.SetActive(!combatController.IsManagedByRun);
+            }
+        }
+
+        /// <summary>
+        /// Displays a custom result overlay (used by RunManager for Map Return / Run Victory / Run Defeat).
+        /// </summary>
+        public void ShowCustomResultOverlay(string title, bool isPositive, string buttonText, Action onAction)
+        {
+            _customResultAction = onAction;
+
+            if (resultPanel != null)
+            {
+                resultPanel.SetActive(true);
+            }
+
+            if (resultTitleText != null)
+            {
+                resultTitleText.text = title;
+                resultTitleText.color = isPositive ? victoryTextColor : defeatTextColor;
+            }
+
+            if (restartButtonLabel != null && !string.IsNullOrEmpty(buttonText))
+            {
+                restartButtonLabel.text = buttonText;
+            }
+        }
+
+        public void HideResultOverlay()
+        {
+            _customResultAction = null;
+            if (resultPanel != null)
+            {
+                resultPanel.SetActive(false);
             }
         }
 
@@ -218,6 +276,14 @@ namespace Game.UI
 
         private void HandleCombatEnded(CombatState finalState)
         {
+            // When managed by RunManager, RunManager controls the result overlay title and action button.
+            if (combatController != null && combatController.IsManagedByRun)
+            {
+                return;
+            }
+
+            _customResultAction = null;
+
             if (resultPanel != null)
             {
                 resultPanel.SetActive(true);
@@ -229,10 +295,16 @@ namespace Game.UI
                 resultTitleText.text = isVictory ? "VICTORY" : "DEFEAT";
                 resultTitleText.color = isVictory ? victoryTextColor : defeatTextColor;
             }
+
+            if (restartButtonLabel != null)
+            {
+                restartButtonLabel.text = "Yeniden Başla";
+            }
         }
 
         private void HandleCombatRestarted()
         {
+            _customResultAction = null;
             if (resultPanel != null)
             {
                 resultPanel.SetActive(false);
@@ -243,11 +315,22 @@ namespace Game.UI
 
         private void HandleRestartClicked()
         {
+            ProceduralSfxManager.PlayUiClickGlobal();
+
+            if (_customResultAction != null)
+            {
+                Action action = _customResultAction;
+                _customResultAction = null;
+                action.Invoke();
+                return;
+            }
+
             combatController?.RestartCombat();
         }
 
         private void HandleNextEnemyClicked()
         {
+            ProceduralSfxManager.PlayUiClickGlobal();
             combatController?.NextTestEnemy();
         }
     }

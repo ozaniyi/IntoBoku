@@ -230,8 +230,8 @@ namespace Game.UI
                 case "toprak": return "土";
                 case "bastir": return "下";
                 case "alev": return "火";
-                case "ay": return "月";
-                case "nehir": return "川";
+                case "zehir": return "天";
+                case "sifa": return "十";
                 case "infaz": return "大";
                 default: return string.Empty;
             }

@@ -31,6 +31,7 @@ namespace Game.Combat
         [Header("Test Encounter Roster (Keys 1-4 or Next Enemy button)")]
         public List<EnemyData> testEnemies = new List<EnemyData>();
         [SerializeField] private int startingEnemyIndex = 0;
+        [SerializeField] private bool isManagedByRun = false;
 
         public int MaxPlayerHp => maxPlayerHp;
         public int CurrentPlayerHp => _currentPlayerHp;
@@ -39,10 +40,15 @@ namespace Game.Combat
         public EnemyCombatUnit Enemy => enemy;
         public EnemyData CurrentEnemyData => _currentEnemyData;
         public int CurrentEnemyIndex => _currentEnemyIndex;
+        public bool IsManagedByRun => isManagedByRun;
 
         public event Action<int, int> OnPlayerHealthChanged;
         public event Action<int> OnShieldChanged;
         public event Action<SpellData> OnSpellCast;
+        public event Action<SpellData, bool> OnSpellResolved;
+        public event Action<int> OnPlayerHealed;
+        public event Action<int> OnPlayerDamaged;
+        public event Action OnPlayerBlockedAttack;
         public event Action<EnemyData> OnEncounterStarted;
         public event Action<CombatState> OnCombatEnded;
         public event Action OnCombatRestarted;
@@ -109,6 +115,11 @@ namespace Game.Combat
 
         private void Start()
         {
+            if (isManagedByRun)
+            {
+                return;
+            }
+
             if (testEnemies != null && testEnemies.Count > 0)
             {
                 SelectTestEnemy(Mathf.Clamp(startingEnemyIndex, 0, testEnemies.Count - 1));
@@ -122,17 +133,36 @@ namespace Game.Combat
 
         private void Update()
         {
-            HandleDebugEnemyHotkeys();
+            if (!isManagedByRun)
+            {
+                HandleDebugEnemyHotkeys();
+            }
         }
 
         /// <summary>
-        /// Starts a fresh combat encounter against the provided EnemyData asset.
+        /// Toggles run-managed mode (disables standalone debug hotkeys and auto-start).
+        /// </summary>
+        public void SetRunManagedMode(bool managed)
+        {
+            isManagedByRun = managed;
+        }
+
+        /// <summary>
+        /// Starts a fresh combat encounter against the provided EnemyData asset with full HP.
         /// </summary>
         public void StartEncounter(EnemyData enemyData)
         {
+            StartEncounter(enemyData, maxPlayerHp);
+        }
+
+        /// <summary>
+        /// Starts a combat encounter against enemyData preserving the player's current run HP.
+        /// </summary>
+        public void StartEncounter(EnemyData enemyData, int startingPlayerHp)
+        {
             _currentEnemyData = enemyData;
             _state = CombatState.Active;
-            _currentPlayerHp = maxPlayerHp;
+            _currentPlayerHp = Mathf.Clamp(startingPlayerHp, 1, maxPlayerHp);
             _shieldCharges = 0;
 
             cooldownManager?.ResetAll();
@@ -247,6 +277,8 @@ namespace Game.Combat
                 return;
             }
 
+            bool triggeredExecuteBonus = false;
+
             switch (spell.spellType)
             {
                 case SpellType.Attack:
@@ -287,19 +319,21 @@ namespace Game.Combat
                 case SpellType.Heal:
                     if (spell.healAmount > 0)
                     {
+                        int beforeHp = _currentPlayerHp;
                         _currentPlayerHp = Mathf.Min(maxPlayerHp, _currentPlayerHp + spell.healAmount);
                         OnPlayerHealthChanged?.Invoke(_currentPlayerHp, maxPlayerHp);
+                        OnPlayerHealed?.Invoke(Mathf.Max(0, _currentPlayerHp - beforeHp));
                     }
                     break;
 
                 case SpellType.Execute:
                     if (enemy != null)
                     {
-                        bool executeBonusActive = enemy.HpNormalized <= spell.executeHpThreshold;
-                        int finalDamage = executeBonusActive
+                        triggeredExecuteBonus = enemy.HpNormalized <= spell.executeHpThreshold;
+                        int finalDamage = triggeredExecuteBonus
                             ? spell.damage + spell.executeBonusDamage
                             : spell.damage;
-                        if (executeBonusActive)
+                        if (triggeredExecuteBonus)
                         {
                             Debug.Log($"[CombatController] EXECUTE triggered! Dealing {finalDamage} damage.");
                         }
@@ -310,6 +344,7 @@ namespace Game.Combat
             }
 
             OnSpellCast?.Invoke(spell);
+            OnSpellResolved?.Invoke(spell, triggeredExecuteBonus);
         }
 
         private void HandleEnemyAttack(int damage)
@@ -323,12 +358,14 @@ namespace Game.Combat
             {
                 _shieldCharges--;
                 OnShieldChanged?.Invoke(_shieldCharges);
+                OnPlayerBlockedAttack?.Invoke();
                 Debug.Log($"[CombatController] Shield blocked {damage} damage! Remaining shields: {_shieldCharges}");
                 return;
             }
 
             _currentPlayerHp = Mathf.Max(0, _currentPlayerHp - damage);
             OnPlayerHealthChanged?.Invoke(_currentPlayerHp, maxPlayerHp);
+            OnPlayerDamaged?.Invoke(damage);
 
             if (_currentPlayerHp <= 0)
             {

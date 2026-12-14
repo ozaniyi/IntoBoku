@@ -155,6 +155,26 @@ namespace Game.Combat
         }
 
         /// <summary>
+        /// Replaces activeSpells with the provided list and immediately recompiles $P templates.
+        /// </summary>
+        public void SetActiveSpells(IReadOnlyList<SpellData> spells)
+        {
+            activeSpells.Clear();
+            if (spells != null)
+            {
+                for (int i = 0; i < spells.Count; i++)
+                {
+                    if (spells[i] != null)
+                    {
+                        activeSpells.Add(spells[i]);
+                    }
+                }
+            }
+
+            RebuildTemplates();
+        }
+
+        /// <summary>
         /// Recompiles normalized $P templates (including all variants) from activeSpells.
         /// </summary>
         public void RebuildTemplates()

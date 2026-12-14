@@ -1,0 +1,264 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace Game.UI
+{
+    /// <summary>
+    /// Spawns animated floating combat numbers and status callouts on the 1080x1920 HD Canvas
+    /// with scale punch, upward drift, and smooth 0.8s fade-out.
+    /// </summary>
+    public class FloatingTextManager : MonoBehaviour
+    {
+        private class FloatingEntry
+        {
+            public RectTransform Rect;
+            public Text Label;
+            public Outline Outline;
+            public Vector2 StartPos;
+            public float Elapsed;
+            public float Duration;
+            public float FloatDistance;
+            public Color BaseColor;
+            public bool Active;
+        }
+
+        [Header("Container & Timing")]
+        [SerializeField] private RectTransform spawnLayer;
+        [SerializeField] private float defaultDuration = 0.80f;
+        [SerializeField] private float defaultFloatDistance = 125f;
+        [SerializeField] private float horizontalJitter = 44f;
+
+        [Header("Colors")]
+        [SerializeField] private Color normalDamageColor = new Color(0.80f, 0.22f, 0.12f, 1f);
+        [SerializeField] private Color heavyDamageColor = new Color(0.85f, 0.62f, 0.08f, 1f);
+        [SerializeField] private Color poisonDamageColor = new Color(0.18f, 0.56f, 0.24f, 1f);
+        [SerializeField] private Color shieldColor = new Color(0.17f, 0.44f, 0.64f, 1f);
+        [SerializeField] private Color healColor = new Color(0.12f, 0.54f, 0.28f, 1f);
+        [SerializeField] private Color stunColor = new Color(0.86f, 0.64f, 0.04f, 1f);
+        [SerializeField] private Color warningColor = new Color(0.76f, 0.34f, 0.10f, 1f);
+        [SerializeField] private Color invalidColor = new Color(0.62f, 0.16f, 0.16f, 1f);
+
+        private readonly List<FloatingEntry> _pool = new List<FloatingEntry>();
+        private Font _uiFont;
+
+        private void Awake()
+        {
+            _uiFont = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            if (spawnLayer == null)
+            {
+                spawnLayer = transform as RectTransform;
+            }
+        }
+
+        private void Update()
+        {
+            float dt = Time.unscaledDeltaTime;
+            for (int i = 0; i < _pool.Count; i++)
+            {
+                FloatingEntry entry = _pool[i];
+                if (!entry.Active)
+                {
+                    continue;
+                }
+
+                entry.Elapsed += dt;
+                float t = Mathf.Clamp01(entry.Elapsed / entry.Duration);
+
+                // Ease-out upward drift
+                float easeOut = 1f - (1f - t) * (1f - t);
+                entry.Rect.anchoredPosition = entry.StartPos + new Vector2(0f, entry.FloatDistance * easeOut);
+
+                // Quick scale punch over first 20% of lifetime
+                float scale = t < 0.20f
+                    ? Mathf.Lerp(1.38f, 1.0f, t / 0.20f)
+                    : 1.0f;
+                entry.Rect.localScale = new Vector3(scale, scale, 1f);
+
+                // Smooth fade-out in final 40%
+                float alpha = t < 0.60f
+                    ? 1f
+                    : Mathf.Lerp(1f, 0f, (t - 0.60f) / 0.40f);
+                Color c = entry.BaseColor;
+                c.a = alpha;
+                entry.Label.color = c;
+
+                if (entry.Outline != null)
+                {
+                    Color oc = entry.Outline.effectColor;
+                    oc.a = alpha * 0.85f;
+                    entry.Outline.effectColor = oc;
+                }
+
+                if (entry.Elapsed >= entry.Duration)
+                {
+                    entry.Active = false;
+                    entry.Rect.gameObject.SetActive(false);
+                }
+            }
+        }
+
+        public void ShowEnemyDamage(int amount, bool isHeavyOrExecute, bool isPoison)
+        {
+            if (amount <= 0)
+            {
+                return;
+            }
+
+            if (isPoison)
+            {
+                SpawnNormalized(new Vector2(0.50f, 0.78f), $"-{amount}", poisonDamageColor, 42, 0.80f, 110f, true);
+                return;
+            }
+
+            if (isHeavyOrExecute)
+            {
+                SpawnNormalized(new Vector2(0.50f, 0.80f), $"-{amount}!", heavyDamageColor, 64, 0.85f, 145f, true);
+                return;
+            }
+
+            SpawnNormalized(new Vector2(0.50f, 0.79f), $"-{amount}", normalDamageColor, 48, 0.80f, 125f, true);
+        }
+
+        public void ShowEnemyStunned()
+        {
+            SpawnNormalized(new Vector2(0.50f, 0.72f), "BASTIRILDI!", stunColor, 44, 0.80f, 105f, false);
+        }
+
+        public void ShowPlayerShieldGain(int amount)
+        {
+            SpawnNormalized(new Vector2(0.61f, 0.91f), $"+{amount} KALKAN", shieldColor, 40, 0.80f, 90f, false);
+        }
+
+        public void ShowPlayerBlocked()
+        {
+            SpawnNormalized(new Vector2(0.50f, 0.88f), "BLOKLANDI!", shieldColor, 46, 0.80f, 95f, false);
+        }
+
+        public void ShowPlayerHeal(int amount)
+        {
+            if (amount <= 0)
+            {
+                return;
+            }
+
+            SpawnNormalized(new Vector2(0.26f, 0.91f), $"+{amount} HP", healColor, 44, 0.80f, 90f, false);
+        }
+
+        public void ShowPlayerDamage(int amount)
+        {
+            if (amount <= 0)
+            {
+                return;
+            }
+
+            SpawnNormalized(new Vector2(0.26f, 0.91f), $"-{amount} HP", normalDamageColor, 46, 0.80f, 90f, false);
+        }
+
+        public void ShowPadCooldownWarning()
+        {
+            SpawnNormalized(new Vector2(0.50f, 0.56f), "BEKLEMEDE", warningColor, 38, 0.65f, 70f, false);
+        }
+
+        public void ShowPadInvalidWarning()
+        {
+            SpawnNormalized(new Vector2(0.50f, 0.56f), "GEÇERSİZ", invalidColor, 38, 0.65f, 70f, false);
+        }
+
+        public void ClearAll()
+        {
+            for (int i = 0; i < _pool.Count; i++)
+            {
+                _pool[i].Active = false;
+                if (_pool[i].Rect != null)
+                {
+                    _pool[i].Rect.gameObject.SetActive(false);
+                }
+            }
+        }
+
+        private void SpawnNormalized(
+            Vector2 normalizedAnchor,
+            string text,
+            Color color,
+            int fontSize,
+            float duration,
+            float floatDistance,
+            bool applyJitter)
+        {
+            if (spawnLayer == null)
+            {
+                return;
+            }
+
+            FloatingEntry entry = AcquireEntry();
+            Rect rect = spawnLayer.rect;
+            float w = rect.width > 10f ? rect.width : 1080f;
+            float h = rect.height > 10f ? rect.height : 1920f;
+
+            float jitterX = applyJitter ? Random.Range(-horizontalJitter, horizontalJitter) : 0f;
+            float jitterY = applyJitter ? Random.Range(-18f, 18f) : 0f;
+
+            Vector2 startPos = new Vector2(
+                (normalizedAnchor.x - 0.5f) * w + jitterX,
+                (normalizedAnchor.y - 0.5f) * h + jitterY);
+
+            entry.StartPos = startPos;
+            entry.Elapsed = 0f;
+            entry.Duration = duration > 0f ? duration : defaultDuration;
+            entry.FloatDistance = floatDistance > 0f ? floatDistance : defaultFloatDistance;
+            entry.BaseColor = color;
+            entry.Active = true;
+
+            entry.Rect.anchoredPosition = startPos;
+            entry.Rect.localScale = new Vector3(1.38f, 1.38f, 1f);
+            entry.Label.text = text;
+            entry.Label.fontSize = fontSize;
+            entry.Label.color = color;
+            entry.Rect.gameObject.SetActive(true);
+        }
+
+        private FloatingEntry AcquireEntry()
+        {
+            for (int i = 0; i < _pool.Count; i++)
+            {
+                if (!_pool[i].Active && _pool[i].Rect != null)
+                {
+                    return _pool[i];
+                }
+            }
+
+            GameObject go = new GameObject($"FloatingText_{_pool.Count}", typeof(RectTransform), typeof(CanvasRenderer), typeof(Text), typeof(Outline));
+            go.transform.SetParent(spawnLayer, false);
+
+            RectTransform rt = go.GetComponent<RectTransform>();
+            rt.anchorMin = new Vector2(0.5f, 0.5f);
+            rt.anchorMax = new Vector2(0.5f, 0.5f);
+            rt.pivot = new Vector2(0.5f, 0.5f);
+            rt.sizeDelta = new Vector2(600f, 120f);
+
+            Text label = go.GetComponent<Text>();
+            label.font = _uiFont;
+            label.fontStyle = FontStyle.Bold;
+            label.alignment = TextAnchor.MiddleCenter;
+            label.horizontalOverflow = HorizontalWrapMode.Overflow;
+            label.verticalOverflow = VerticalWrapMode.Overflow;
+            label.raycastTarget = false;
+
+            Outline outline = go.GetComponent<Outline>();
+            outline.effectColor = new Color(0.96f, 0.93f, 0.85f, 0.85f);
+            outline.effectDistance = new Vector2(2f, -2f);
+
+            FloatingEntry created = new FloatingEntry
+            {
+                Rect = rt,
+                Label = label,
+                Outline = outline,
+                Active = false
+            };
+
+            _pool.Add(created);
+            return created;
+        }
+    }
+}
