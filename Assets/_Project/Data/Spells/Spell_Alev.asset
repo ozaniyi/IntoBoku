@@ -15,6 +15,7 @@ MonoBehaviour:
   spellId: alev
   displayName: Alev
   kanjiSymbol: "\u706B"
+  kanjiIcon: {fileID: 6391991741679859671, guid: 3969bb6fa6a03a241a5cc7cf55029e83, type: 3}
   spellType: 0
   isStarterSpell: 1
   damage: 35
@@ -26,6 +27,12 @@ MonoBehaviour:
   executeHpThreshold: 0.4
   executeBonusDamage: 0
   cooldownSeconds: 4.5
+  vfxFrames:
+  - {fileID: -8649027230554322097, guid: f7a4f2baa5de8684ba65349b129c7628, type: 3}
+  - {fileID: -5285933121913337527, guid: 41652d582127bb542ae0d508d5b782dd, type: 3}
+  - {fileID: -6797681973547488553, guid: ddc5f10f702367d458c4d27958408952, type: 3}
+  - {fileID: 2983667861372675413, guid: 04944b5b771264b4690aa644fd5b60ad, type: 3}
+  vfxAnchor: 0
   templateStrokes:
   - points:
     - {x: -0.42, y: 0.25}

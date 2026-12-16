@@ -15,7 +15,9 @@ namespace Game.UI
     {
         [Header("References")]
         [SerializeField] private GameObject panelRoot;
+        [SerializeField] private ChestOpenAnimator chestAnimator;
         [SerializeField] private Text headerTitleText;
+        [SerializeField] private Image rewardIconImage;
         [SerializeField] private Text bigSymbolText;
         [SerializeField] private Text rewardNameText;
         [SerializeField] private Text rewardDescriptionText;
@@ -56,20 +58,39 @@ namespace Game.UI
         {
             _onClaimed = onClaimed;
             SetVisible(true);
+            chestAnimator?.ResetToClosed();
 
             if (headerTitleText != null)
             {
                 headerTitleText.text = "Sandıktan Çıkan Büyü";
             }
 
+            bool useIcon = spell != null && spell.kanjiIcon != null && rewardIconImage != null;
+            if (rewardIconImage != null)
+            {
+                if (useIcon)
+                {
+                    rewardIconImage.sprite = spell.kanjiIcon;
+                    rewardIconImage.preserveAspect = true;
+                    rewardIconImage.raycastTarget = false;
+                    rewardIconImage.color = Color.white;
+                }
+
+                rewardIconImage.gameObject.SetActive(useIcon);
+            }
+
             if (bigSymbolText != null)
             {
-                bigSymbolText.font = _kanjiFont != null ? _kanjiFont : _uiFont;
-                bigSymbolText.fontSize = 165;
-                bigSymbolText.color = kanjiColor;
-                bigSymbolText.text = spell != null && !string.IsNullOrEmpty(spell.kanjiSymbol)
-                    ? spell.kanjiSymbol
-                    : "?";
+                bigSymbolText.gameObject.SetActive(!useIcon);
+                if (!useIcon)
+                {
+                    bigSymbolText.font = _kanjiFont != null ? _kanjiFont : _uiFont;
+                    bigSymbolText.fontSize = 165;
+                    bigSymbolText.color = kanjiColor;
+                    bigSymbolText.text = spell != null && !string.IsNullOrEmpty(spell.kanjiSymbol)
+                        ? spell.kanjiSymbol
+                        : "?";
+                }
             }
 
             if (rewardNameText != null && spell != null)
@@ -93,14 +114,21 @@ namespace Game.UI
         {
             _onClaimed = onClaimed;
             SetVisible(true);
+            chestAnimator?.ResetToClosed();
 
             if (headerTitleText != null)
             {
                 headerTitleText.text = "Sandık Ödülü";
             }
 
+            if (rewardIconImage != null)
+            {
+                rewardIconImage.gameObject.SetActive(false);
+            }
+
             if (bigSymbolText != null)
             {
+                bigSymbolText.gameObject.SetActive(true);
                 bigSymbolText.font = _uiFont;
                 bigSymbolText.fontSize = 96;
                 bigSymbolText.color = healSymbolColor;
@@ -126,6 +154,7 @@ namespace Game.UI
         public void Hide()
         {
             _onClaimed = null;
+            chestAnimator?.ResetToClosed();
             SetVisible(false);
         }
 

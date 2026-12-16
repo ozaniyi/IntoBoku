@@ -15,6 +15,7 @@ MonoBehaviour:
   spellId: sifa
   displayName: "\u015Eifa"
   kanjiSymbol: "\u5341"
+  kanjiIcon: {fileID: 7186703882951499659, guid: 1d07535826a2e3f4b96828f76ef7c80b, type: 3}
   spellType: 4
   isStarterSpell: 0
   damage: 0
@@ -26,6 +27,12 @@ MonoBehaviour:
   executeHpThreshold: 0.4
   executeBonusDamage: 0
   cooldownSeconds: 9
+  vfxFrames:
+  - {fileID: 5195363144567531537, guid: 4f8dcd8803f8eb0468dfde9e8bc62c61, type: 3}
+  - {fileID: -8693824839788899751, guid: 628d87170efce9f4c8b40767c2e13c3e, type: 3}
+  - {fileID: 1105956328126230266, guid: c2440106e01a3d34695006e0d5f6fbfc, type: 3}
+  - {fileID: 8673474153910925541, guid: 502afeb1dbbc7a047955b1e42ac1e6b4, type: 3}
+  vfxAnchor: 2
   templateStrokes:
   - points:
     - {x: -0.5, y: 0}

@@ -19,6 +19,9 @@ namespace Game.UI
         [SerializeField] private Transform entriesContainer;
         [SerializeField] private Button closeButton;
         [SerializeField] private Sprite pixelSprite;
+        [SerializeField] private Sprite cardFrameSprite;
+        [SerializeField] private Font boldFont;
+        [SerializeField] private Font regularFont;
 
         private readonly List<GameObject> _spawnedEntries = new List<GameObject>();
         private Action _onClosed;
@@ -30,6 +33,8 @@ namespace Game.UI
         private void Awake()
         {
             _uiFont = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            if (boldFont == null) boldFont = _uiFont;
+            if (regularFont == null) regularFont = _uiFont;
             TryInitKanjiFont();
         }
 
@@ -133,76 +138,126 @@ namespace Game.UI
             _spawnedEntries.Add(rowGo);
 
             LayoutElement le = rowGo.GetComponent<LayoutElement>();
-            le.preferredHeight = 166f;
-            le.minHeight = 166f;
+            le.preferredHeight = 172f;
+            le.minHeight = 172f;
 
-            Image border = rowGo.GetComponent<Image>();
-            border.sprite = pixelSprite;
-            border.color = isLocked
-                ? new Color(0.45f, 0.40f, 0.35f, 0.65f)
-                : new Color(0.18f, 0.14f, 0.10f, 1f);
-            border.raycastTarget = false;
+            Image cardImg = rowGo.GetComponent<Image>();
+            cardImg.raycastTarget = false;
+            Transform contentParent = rowGo.transform;
 
-            GameObject fillGo = new GameObject("Fill", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
-            fillGo.transform.SetParent(rowGo.transform, false);
-            RectTransform fillRt = fillGo.GetComponent<RectTransform>();
-            fillRt.anchorMin = Vector2.zero;
-            fillRt.anchorMax = Vector2.one;
-            fillRt.offsetMin = new Vector2(4f, 4f);
-            fillRt.offsetMax = new Vector2(-4f, -4f);
+            if (cardFrameSprite != null)
+            {
+                Color frameTint = isLocked ? new Color(0.82f, 0.80f, 0.78f, 0.78f) : Color.white;
+                SumiUiStyle.ApplySlicedFrame(cardImg, cardFrameSprite, frameTint);
+            }
+            else
+            {
+                cardImg.sprite = pixelSprite;
+                cardImg.color = isLocked
+                    ? new Color(0.45f, 0.40f, 0.35f, 0.65f)
+                    : new Color(0.18f, 0.14f, 0.10f, 1f);
 
-            Image fillImg = fillGo.GetComponent<Image>();
-            fillImg.sprite = pixelSprite;
-            fillImg.color = isLocked
-                ? new Color(0.86f, 0.82f, 0.74f, 0.72f)
-                : new Color(0.95f, 0.90f, 0.78f, 1f);
-            fillImg.raycastTarget = false;
+                GameObject fillGo = new GameObject("Fill", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+                fillGo.transform.SetParent(rowGo.transform, false);
+                RectTransform fillRt = fillGo.GetComponent<RectTransform>();
+                fillRt.anchorMin = Vector2.zero;
+                fillRt.anchorMax = Vector2.one;
+                fillRt.offsetMin = new Vector2(4f, 4f);
+                fillRt.offsetMax = new Vector2(-4f, -4f);
 
-            // Left: Big Kanji symbol
-            GameObject kanjiGo = new GameObject("Kanji", typeof(RectTransform), typeof(CanvasRenderer), typeof(Text));
-            kanjiGo.transform.SetParent(fillGo.transform, false);
-            RectTransform kRt = kanjiGo.GetComponent<RectTransform>();
-            kRt.anchorMin = new Vector2(0.02f, 0.08f);
-            kRt.anchorMax = new Vector2(0.22f, 0.92f);
-            kRt.offsetMin = Vector2.zero;
-            kRt.offsetMax = Vector2.zero;
+                Image fillImg = fillGo.GetComponent<Image>();
+                fillImg.sprite = pixelSprite;
+                fillImg.color = isLocked
+                    ? new Color(0.86f, 0.82f, 0.74f, 0.72f)
+                    : new Color(0.95f, 0.90f, 0.78f, 1f);
+                fillImg.raycastTarget = false;
+                contentParent = fillGo.transform;
+            }
 
-            Text kTxt = kanjiGo.GetComponent<Text>();
-            kTxt.font = _kanjiFont != null ? _kanjiFont : _uiFont;
-            kTxt.fontSize = 76;
-            kTxt.fontStyle = FontStyle.Bold;
-            kTxt.alignment = TextAnchor.MiddleCenter;
-            kTxt.color = isLocked
-                ? new Color(0.32f, 0.28f, 0.24f, 0.65f)
-                : new Color(0.10f, 0.10f, 0.10f, 1f);
-            kTxt.text = !string.IsNullOrEmpty(spell.kanjiSymbol) ? spell.kanjiSymbol : "?";
-            kTxt.raycastTarget = false;
+            // Left: Pixel art Kanji icon (or text fallback when kanjiIcon is unassigned)
+            if (spell.kanjiIcon != null)
+            {
+                GameObject iconGo = new GameObject("KanjiIcon", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+                iconGo.transform.SetParent(contentParent, false);
+                RectTransform iconRt = iconGo.GetComponent<RectTransform>();
+                iconRt.anchorMin = new Vector2(0.05f, 0.18f);
+                iconRt.anchorMax = new Vector2(0.21f, 0.82f);
+                iconRt.offsetMin = Vector2.zero;
+                iconRt.offsetMax = Vector2.zero;
 
-            // Right: Title/meta + description
-            GameObject infoGo = new GameObject("Info", typeof(RectTransform), typeof(CanvasRenderer), typeof(Text));
-            infoGo.transform.SetParent(fillGo.transform, false);
-            RectTransform iRt = infoGo.GetComponent<RectTransform>();
-            iRt.anchorMin = new Vector2(0.24f, 0.08f);
-            iRt.anchorMax = new Vector2(0.97f, 0.92f);
-            iRt.offsetMin = Vector2.zero;
-            iRt.offsetMax = Vector2.zero;
+                Image iconImg = iconGo.GetComponent<Image>();
+                iconImg.sprite = spell.kanjiIcon;
+                iconImg.preserveAspect = true;
+                iconImg.raycastTarget = false;
+                iconImg.color = isLocked
+                    ? new Color(1f, 1f, 1f, 0.55f)
+                    : Color.white;
+            }
+            else
+            {
+                GameObject kanjiGo = new GameObject("Kanji", typeof(RectTransform), typeof(CanvasRenderer), typeof(Text));
+                kanjiGo.transform.SetParent(contentParent, false);
+                RectTransform kRt = kanjiGo.GetComponent<RectTransform>();
+                kRt.anchorMin = new Vector2(0.04f, 0.14f);
+                kRt.anchorMax = new Vector2(0.22f, 0.86f);
+                kRt.offsetMin = Vector2.zero;
+                kRt.offsetMax = Vector2.zero;
+
+                Text kTxt = kanjiGo.GetComponent<Text>();
+                kTxt.font = _kanjiFont != null ? _kanjiFont : boldFont;
+                kTxt.fontSize = 72;
+                kTxt.fontStyle = FontStyle.Bold;
+                kTxt.alignment = TextAnchor.MiddleCenter;
+                kTxt.color = isLocked
+                    ? new Color(0.32f, 0.28f, 0.24f, 0.65f)
+                    : SumiUiStyle.DeepInk;
+                kTxt.text = !string.IsNullOrEmpty(spell.kanjiSymbol) ? spell.kanjiSymbol : "?";
+                kTxt.raycastTarget = false;
+            }
 
             int strokes = spell.templateStrokes != null ? spell.templateStrokes.Count : 0;
             string cdText = spell.cooldownSeconds.ToString("0.0", CultureInfo.InvariantCulture);
             string lockTag = isLocked ? "  [Sandıktan Açılır]" : (spell.isStarterSpell ? "" : "  [Sandık]");
 
-            Text iTxt = infoGo.GetComponent<Text>();
-            iTxt.font = _uiFont;
-            iTxt.fontSize = 25;
-            iTxt.fontStyle = FontStyle.Bold;
-            iTxt.alignment = TextAnchor.MiddleLeft;
-            iTxt.horizontalOverflow = HorizontalWrapMode.Wrap;
-            iTxt.verticalOverflow = VerticalWrapMode.Overflow;
-            iTxt.color = isLocked
-                ? new Color(0.36f, 0.32f, 0.28f, 0.78f)
-                : new Color(0.14f, 0.12f, 0.10f, 1f);
-            iTxt.text = $"{spell.displayName}  ({strokes} Hamle • {cdText}s){lockTag}\n{DescribeSpell(spell)}";
-            iTxt.raycastTarget = false;
+            // Right Top: Bold Title + Metadata
+            GameObject titleGo = new GameObject("Title", typeof(RectTransform), typeof(CanvasRenderer), typeof(Text));
+            titleGo.transform.SetParent(contentParent, false);
+            RectTransform tRt = titleGo.GetComponent<RectTransform>();
+            tRt.anchorMin = new Vector2(0.24f, 0.54f);
+            tRt.anchorMax = new Vector2(0.95f, 0.88f);
+            tRt.offsetMin = Vector2.zero;
+            tRt.offsetMax = Vector2.zero;
+
+            Text tTxt = titleGo.GetComponent<Text>();
+            tTxt.font = boldFont != null ? boldFont : _uiFont;
+            tTxt.fontSize = 27;
+            tTxt.fontStyle = FontStyle.Normal;
+            tTxt.alignment = TextAnchor.MiddleLeft;
+            tTxt.horizontalOverflow = HorizontalWrapMode.Wrap;
+            tTxt.verticalOverflow = VerticalWrapMode.Overflow;
+            tTxt.color = isLocked ? new Color(0.32f, 0.28f, 0.24f, 0.80f) : SumiUiStyle.DeepInk;
+            tTxt.text = $"{spell.displayName}  ({strokes} Hamle • {cdText}s){lockTag}";
+            tTxt.raycastTarget = false;
+
+            // Right Bottom: Regular Description
+            GameObject descGo = new GameObject("Description", typeof(RectTransform), typeof(CanvasRenderer), typeof(Text));
+            descGo.transform.SetParent(contentParent, false);
+            RectTransform dRt = descGo.GetComponent<RectTransform>();
+            dRt.anchorMin = new Vector2(0.24f, 0.14f);
+            dRt.anchorMax = new Vector2(0.95f, 0.54f);
+            dRt.offsetMin = Vector2.zero;
+            dRt.offsetMax = Vector2.zero;
+
+            Text dTxt = descGo.GetComponent<Text>();
+            dTxt.font = regularFont != null ? regularFont : _uiFont;
+            dTxt.fontSize = 23;
+            dTxt.fontStyle = FontStyle.Normal;
+            dTxt.alignment = TextAnchor.UpperLeft;
+            dTxt.horizontalOverflow = HorizontalWrapMode.Wrap;
+            dTxt.verticalOverflow = VerticalWrapMode.Overflow;
+            dTxt.color = isLocked ? new Color(0.36f, 0.32f, 0.28f, 0.78f) : SumiUiStyle.DeepInk;
+            dTxt.text = DescribeSpell(spell);
+            dTxt.raycastTarget = false;
         }
 
         private void ClearEntries()

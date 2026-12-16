@@ -30,6 +30,7 @@ namespace Game.Core
         [SerializeField] private SpellDockUI spellDockUI;
         [SerializeField] private CombatHudUI combatHudUI;
         [SerializeField] private GameObject combatWorldRoot;     // Enemy object
+        [SerializeField] private GameObject battleBackground;    // Optional Dojo/Parchment backdrop
         [SerializeField] private GameObject drawingAreaCanvas;   // DrawingAreaCanvas
         [SerializeField] private GameObject combatHudCanvas;     // CombatHudCanvas
         [SerializeField] private GameObject debugCanvas;         // Optional DebugCanvas
@@ -81,6 +82,12 @@ namespace Game.Core
             if (combatController != null)
             {
                 combatController.SetRunManagedMode(true);
+            }
+
+            // Ensure combat & debug layers never flash on frame 0 before Start() opens Main Menu / Map.
+            if (debugCanvas != null)
+            {
+                debugCanvas.SetActive(false);
             }
         }
 
@@ -387,6 +394,11 @@ namespace Game.Core
             if (combatWorldRoot != null)
             {
                 combatWorldRoot.SetActive(visible);
+            }
+
+            if (battleBackground != null)
+            {
+                battleBackground.SetActive(visible);
             }
 
             if (drawingAreaCanvas != null)

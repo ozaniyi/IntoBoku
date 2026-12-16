@@ -9,8 +9,10 @@ using UnityEngine.UI;
 namespace Game.UI
 {
     /// <summary>
-    /// Renders the 6-row vertical roguelike map, ink connection lines, top run status bar
-    /// (HP, unlocked Kanji symbols, current floor), and clickable accessible room nodes.
+    /// Renders the 6-row Sumi-e Pixel Art vertical roguelike map:
+    /// UIFrame_3 / UIFrame_5 9-slice room cards, 24x24 pixel art room icons,
+    /// breathing pulse on selectable rooms, Red Hanko (MapIcon_6) stamp on completed rooms,
+    /// and dashed Sumi-e pixel ink paths.
     /// </summary>
     public class MapUI : MonoBehaviour
     {
@@ -27,27 +29,57 @@ namespace Game.UI
         [SerializeField] private RectTransform linesLayer;
         [SerializeField] private RectTransform nodesLayer;
         [SerializeField] private Sprite pixelSprite;
+        [SerializeField] private Sprite nodeCardFrameSprite;   // UIFrame_3
+        [SerializeField] private Sprite bossCardFrameSprite;   // UIFrame_5
+        [SerializeField] private Font boldFont;
 
-        [Header("Visual Palette")]
-        [SerializeField] private Color lineActiveColor = new Color(0.18f, 0.14f, 0.10f, 0.85f);
-        [SerializeField] private Color lineDimColor = new Color(0.28f, 0.23f, 0.18f, 0.30f);
-        [SerializeField] private Color combatSelectableColor = new Color(0.95f, 0.86f, 0.72f, 1f);
-        [SerializeField] private Color chestSelectableColor = new Color(0.96f, 0.88f, 0.62f, 1f);
-        [SerializeField] private Color restSelectableColor = new Color(0.80f, 0.90f, 0.76f, 1f);
-        [SerializeField] private Color bossSelectableColor = new Color(0.88f, 0.72f, 0.72f, 1f);
-        [SerializeField] private Color visitedNodeColor = new Color(0.76f, 0.72f, 0.65f, 0.80f);
-        [SerializeField] private Color lockedNodeColor = new Color(0.84f, 0.79f, 0.70f, 0.55f);
-        [SerializeField] private Color selectableBorderColor = new Color(0.10f, 0.10f, 0.10f, 1f);
-        [SerializeField] private Color lockedBorderColor = new Color(0.45f, 0.40f, 0.34f, 0.50f);
+        [Header("24x24 Pixel Art Map Icons")]
+        [SerializeField] private Sprite combatIcon;            // MapIcon_1
+        [SerializeField] private Sprite eliteIcon;             // MapIcon_2
+        [SerializeField] private Sprite restIcon;              // MapIcon_3
+        [SerializeField] private Sprite chestIcon;             // MapIcon_4
+        [SerializeField] private Sprite bossIcon;              // MapIcon_5
+        [SerializeField] private Sprite completedHankoIcon;    // MapIcon_6
+
+        [Header("Sumi-e Path Palette")]
+        [SerializeField] private Color pathVisitedColor = new Color(24f / 255f, 20f / 255f, 28f / 255f, 0.92f);  // #18141C
+        [SerializeField] private Color pathActiveColor = new Color(168f / 255f, 40f / 255f, 40f / 255f, 0.95f);  // #A82828
+        [SerializeField] private Color pathLockedColor = new Color(142f / 255f, 132f / 255f, 118f / 255f, 0.72f); // #8E8476
+
+        [Header("Selectable Breathing Animation")]
+        [SerializeField] private float pulseSpeed = 3.8f;
+        [SerializeField] private float pulseMinScale = 1.00f;
+        [SerializeField] private float pulseMaxScale = 1.06f;
 
         private readonly List<GameObject> _spawnedVisuals = new List<GameObject>();
+        private readonly List<RectTransform> _selectableNodeRects = new List<RectTransform>();
         private Font _uiFont;
         private Font _kanjiFont;
 
         private void Awake()
         {
-            _uiFont = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            _uiFont = boldFont != null ? boldFont : Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             TryInitKanjiFont();
+        }
+
+        private void Update()
+        {
+            if (_selectableNodeRects.Count == 0)
+            {
+                return;
+            }
+
+            float wave = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * pulseSpeed);
+            float scale = Mathf.Lerp(pulseMinScale, pulseMaxScale, wave);
+            Vector3 s = new Vector3(scale, scale, 1f);
+
+            for (int i = 0; i < _selectableNodeRects.Count; i++)
+            {
+                if (_selectableNodeRects[i] != null)
+                {
+                    _selectableNodeRects[i].localScale = s;
+                }
+            }
         }
 
         public void Show(
@@ -153,10 +185,9 @@ namespace Game.UI
 
             Canvas.ForceUpdateCanvases();
             Rect rect = mapContainer.rect;
-            float width = rect.width > 10f ? rect.width : 1000f;
+            float width = rect.width > 10f ? rect.width : 980f;
             float height = rect.height > 10f ? rect.height : 1520f;
 
-            // Count nodes per row to compute balanced horizontal placement
             int[] rowCounts = new int[MapGenerator.TotalRows];
             for (int i = 0; i < nodes.Count; i++)
             {
@@ -175,7 +206,7 @@ namespace Game.UI
                 int r = Mathf.Clamp(node.row, 0, MapGenerator.TotalRows - 1);
                 int countInRow = Mathf.Max(1, rowCounts[r]);
 
-                float normY = Mathf.Lerp(0.09f, 0.91f, (float)r / (MapGenerator.TotalRows - 1));
+                float normY = Mathf.Lerp(0.09f, 0.90f, (float)r / (MapGenerator.TotalRows - 1));
                 float normX;
                 if (countInRow == 1)
                 {
@@ -195,7 +226,7 @@ namespace Game.UI
                 positionsById[node.id] = new Vector2(posX, posY);
             }
 
-            // 1. Draw ink connection lines behind nodes
+            // 1. Draw dashed Sumi-e pixel ink paths behind nodes
             RectTransform lineParent = linesLayer != null ? linesLayer : mapContainer;
             for (int i = 0; i < nodes.Count; i++)
             {
@@ -205,53 +236,98 @@ namespace Game.UI
                 for (int j = 0; j < from.nextNodeIds.Count; j++)
                 {
                     int targetId = from.nextNodeIds[j];
-                    if (!positionsById.TryGetValue(targetId, out Vector2 endPos))
+                    if (!positionsById.TryGetValue(targetId, out Vector2 endPos) ||
+                        !nodeById.TryGetValue(targetId, out MapNode targetNode))
                     {
                         continue;
                     }
 
-                    bool highlightLine = from.id == currentNodeId &&
-                                         nodeById.TryGetValue(targetId, out MapNode targetNode) &&
-                                         isSelectablePredicate != null &&
-                                         isSelectablePredicate(targetNode);
+                    bool isActivePath = from.id == currentNodeId &&
+                                        isSelectablePredicate != null &&
+                                        isSelectablePredicate(targetNode);
+                    bool isVisitedPath = from.isVisited && targetNode.isVisited;
 
-                    CreateInkLine(lineParent, startPos, endPos, highlightLine ? lineActiveColor : lineDimColor, highlightLine ? 8f : 5f);
+                    Color dashColor;
+                    float thickness;
+                    if (isActivePath)
+                    {
+                        dashColor = pathActiveColor;
+                        thickness = 8f;
+                    }
+                    else if (isVisitedPath)
+                    {
+                        dashColor = pathVisitedColor;
+                        thickness = 8f;
+                    }
+                    else
+                    {
+                        dashColor = pathLockedColor;
+                        thickness = 6f;
+                    }
+
+                    CreateDashedInkPath(lineParent, startPos, endPos, dashColor, thickness);
                 }
             }
 
-            // 2. Spawn interactive room nodes
+            // 2. Spawn 9-slice room nodes with 24x24 pixel art icons
             RectTransform nodeParent = nodesLayer != null ? nodesLayer : mapContainer;
             for (int i = 0; i < nodes.Count; i++)
             {
                 MapNode node = nodes[i];
                 bool isSelectable = isSelectablePredicate != null && isSelectablePredicate(node);
-                bool isCurrent = node.id == currentNodeId;
-                CreateNodeButton(nodeParent, node, positionsById[node.id], isSelectable, isCurrent, onNodeSelected);
+                CreateNodeButton(nodeParent, node, positionsById[node.id], isSelectable, onNodeSelected);
             }
         }
 
-        private void CreateInkLine(RectTransform parent, Vector2 from, Vector2 to, Color color, float thickness)
+        private void CreateDashedInkPath(RectTransform parent, Vector2 from, Vector2 to, Color color, float thickness)
         {
-            GameObject lineGo = new GameObject("MapLine", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
-            lineGo.transform.SetParent(parent, false);
-            _spawnedVisuals.Add(lineGo);
-
             Vector2 diff = to - from;
-            float dist = diff.magnitude;
-            float angle = Mathf.Atan2(diff.y, diff.x) * Mathf.Rad2Deg;
+            float totalDist = diff.magnitude;
+            if (totalDist < 20f)
+            {
+                return;
+            }
 
-            RectTransform rt = lineGo.GetComponent<RectTransform>();
-            rt.anchorMin = new Vector2(0.5f, 0.5f);
-            rt.anchorMax = new Vector2(0.5f, 0.5f);
-            rt.pivot = new Vector2(0.5f, 0.5f);
-            rt.anchoredPosition = (from + to) * 0.5f;
-            rt.sizeDelta = new Vector2(dist, thickness);
-            rt.localRotation = Quaternion.Euler(0f, 0f, angle);
+            Vector2 dir = diff / totalDist;
+            float angle = Mathf.Atan2(dir.y, dir.x) * Mathf.Rad2Deg;
 
-            Image img = lineGo.GetComponent<Image>();
-            img.sprite = pixelSprite;
-            img.color = color;
-            img.raycastTarget = false;
+            const float endMargin = 48f;
+            const float dashLength = 18f;
+            const float gapLength = 14f;
+            float stride = dashLength + gapLength;
+
+            float usableDist = totalDist - endMargin * 2f;
+            if (usableDist <= 8f)
+            {
+                return;
+            }
+
+            int dashCount = Mathf.Max(1, Mathf.FloorToInt((usableDist + gapLength) / stride));
+            float actualSpan = dashCount * dashLength + (dashCount - 1) * gapLength;
+            float startOffset = endMargin + (usableDist - actualSpan) * 0.5f;
+
+            for (int d = 0; d < dashCount; d++)
+            {
+                float centerDist = startOffset + d * stride + dashLength * 0.5f;
+                Vector2 pos = from + dir * centerDist;
+
+                GameObject dashGo = new GameObject("MapDash", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+                dashGo.transform.SetParent(parent, false);
+                _spawnedVisuals.Add(dashGo);
+
+                RectTransform rt = dashGo.GetComponent<RectTransform>();
+                rt.anchorMin = new Vector2(0.5f, 0.5f);
+                rt.anchorMax = new Vector2(0.5f, 0.5f);
+                rt.pivot = new Vector2(0.5f, 0.5f);
+                rt.anchoredPosition = pos;
+                rt.sizeDelta = new Vector2(dashLength, thickness);
+                rt.localRotation = Quaternion.Euler(0f, 0f, angle);
+
+                Image img = dashGo.GetComponent<Image>();
+                img.sprite = pixelSprite;
+                img.color = color;
+                img.raycastTarget = false;
+            }
         }
 
         private void CreateNodeButton(
@@ -259,68 +335,132 @@ namespace Game.UI
             MapNode node,
             Vector2 anchoredPos,
             bool isSelectable,
-            bool isCurrent,
             Action<int> onNodeSelected)
         {
             bool isBoss = node.nodeType == MapNodeType.Boss;
-            Vector2 size = isBoss ? new Vector2(310f, 136f) : new Vector2(236f, 118f);
+            // Boss node ~20% larger for crisp visual hierarchy
+            Vector2 size = isBoss ? new Vector2(292f, 172f) : new Vector2(240f, 144f);
 
-            // Outer frame acts as crisp ink border
-            GameObject frameGo = new GameObject($"MapNode_{node.id}_{node.nodeType}", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(Button));
-            frameGo.transform.SetParent(parent, false);
-            _spawnedVisuals.Add(frameGo);
+            GameObject nodeGo = new GameObject($"MapNode_{node.id}_{node.nodeType}", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(Button));
+            nodeGo.transform.SetParent(parent, false);
+            _spawnedVisuals.Add(nodeGo);
 
-            RectTransform frameRt = frameGo.GetComponent<RectTransform>();
-            frameRt.anchorMin = new Vector2(0.5f, 0.5f);
-            frameRt.anchorMax = new Vector2(0.5f, 0.5f);
-            frameRt.pivot = new Vector2(0.5f, 0.5f);
-            frameRt.anchoredPosition = anchoredPos;
-            frameRt.sizeDelta = size;
+            RectTransform nodeRt = nodeGo.GetComponent<RectTransform>();
+            nodeRt.anchorMin = new Vector2(0.5f, 0.5f);
+            nodeRt.anchorMax = new Vector2(0.5f, 0.5f);
+            nodeRt.pivot = new Vector2(0.5f, 0.5f);
+            nodeRt.anchoredPosition = anchoredPos;
+            nodeRt.sizeDelta = size;
 
-            Image borderImg = frameGo.GetComponent<Image>();
-            borderImg.sprite = pixelSprite;
-            borderImg.color = isSelectable ? selectableBorderColor : lockedBorderColor;
-            borderImg.raycastTarget = isSelectable;
+            if (isSelectable)
+            {
+                _selectableNodeRects.Add(nodeRt);
+            }
 
-            // Inner parchment fill
-            GameObject fillGo = new GameObject("Fill", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
-            fillGo.transform.SetParent(frameGo.transform, false);
-            RectTransform fillRt = fillGo.GetComponent<RectTransform>();
-            fillRt.anchorMin = Vector2.zero;
-            fillRt.anchorMax = Vector2.one;
-            float borderPad = isSelectable ? 6f : 3f;
-            fillRt.offsetMin = new Vector2(borderPad, borderPad);
-            fillRt.offsetMax = new Vector2(-borderPad, -borderPad);
+            Image cardImg = nodeGo.GetComponent<Image>();
+            cardImg.raycastTarget = isSelectable;
 
-            Image fillImg = fillGo.GetComponent<Image>();
-            fillImg.sprite = pixelSprite;
-            fillImg.color = ResolveNodeFillColor(node, isSelectable);
-            fillImg.raycastTarget = false;
+            Sprite chosenFrame = isBoss && bossCardFrameSprite != null
+                ? bossCardFrameSprite
+                : nodeCardFrameSprite;
+            bool useLightText = isBoss && bossCardFrameSprite != null;
 
-            // Label
+            Color cardTint;
+            if (isSelectable)
+            {
+                cardTint = Color.white;
+            }
+            else if (node.isVisited)
+            {
+                cardTint = new Color(0.84f, 0.81f, 0.77f, 0.88f);
+            }
+            else
+            {
+                cardTint = new Color(0.86f, 0.83f, 0.78f, 0.55f);
+            }
+
+            if (chosenFrame != null)
+            {
+                SumiUiStyle.ApplySlicedFrame(cardImg, chosenFrame, cardTint);
+            }
+            else
+            {
+                cardImg.sprite = pixelSprite;
+                cardImg.color = cardTint;
+            }
+
+            // Room 24x24 Pixel Art Icon (top ~56%)
+            Sprite roomIcon = ResolveRoomIcon(node);
+            if (roomIcon != null)
+            {
+                GameObject iconGo = new GameObject("RoomIcon", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+                iconGo.transform.SetParent(nodeGo.transform, false);
+
+                RectTransform iconRt = iconGo.GetComponent<RectTransform>();
+                iconRt.anchorMin = new Vector2(0.20f, 0.38f);
+                iconRt.anchorMax = new Vector2(0.80f, 0.88f);
+                iconRt.offsetMin = Vector2.zero;
+                iconRt.offsetMax = Vector2.zero;
+
+                Image iconImg = iconGo.GetComponent<Image>();
+                iconImg.sprite = roomIcon;
+                iconImg.preserveAspect = true;
+                iconImg.raycastTarget = false;
+                iconImg.color = isSelectable
+                    ? Color.white
+                    : (node.isVisited ? new Color(1f, 1f, 1f, 0.75f) : new Color(1f, 1f, 1f, 0.55f));
+            }
+
+            // Short crisp PixelifySans-Bold label below icon (bottom ~34%)
             GameObject labelGo = new GameObject("Label", typeof(RectTransform), typeof(CanvasRenderer), typeof(Text));
-            labelGo.transform.SetParent(fillGo.transform, false);
+            labelGo.transform.SetParent(nodeGo.transform, false);
             RectTransform labelRt = labelGo.GetComponent<RectTransform>();
-            labelRt.anchorMin = Vector2.zero;
-            labelRt.anchorMax = Vector2.one;
-            labelRt.offsetMin = new Vector2(6f, 4f);
-            labelRt.offsetMax = new Vector2(-6f, -4f);
+            labelRt.anchorMin = new Vector2(0.08f, 0.08f);
+            labelRt.anchorMax = new Vector2(0.92f, 0.38f);
+            labelRt.offsetMin = Vector2.zero;
+            labelRt.offsetMax = Vector2.zero;
 
             Text label = labelGo.GetComponent<Text>();
-            label.font = _uiFont;
-            label.fontSize = isBoss ? 30 : 25;
-            label.fontStyle = FontStyle.Bold;
+            label.font = boldFont != null ? boldFont : _uiFont;
+            label.fontSize = isBoss ? 27 : 22;
+            label.fontStyle = FontStyle.Normal;
             label.alignment = TextAnchor.MiddleCenter;
-            label.horizontalOverflow = HorizontalWrapMode.Wrap;
+            label.horizontalOverflow = HorizontalWrapMode.Overflow;
             label.verticalOverflow = VerticalWrapMode.Overflow;
             label.raycastTarget = false;
-            label.color = isSelectable
-                ? new Color(0.10f, 0.10f, 0.10f, 1f)
-                : new Color(0.32f, 0.28f, 0.24f, 0.78f);
-            label.text = FormatNodeLabel(node, isCurrent);
 
-            Button button = frameGo.GetComponent<Button>();
-            button.targetGraphic = fillImg;
+            Color baseTextColor = useLightText ? SumiUiStyle.ParchmentLight : SumiUiStyle.DeepInk;
+            if (!isSelectable)
+            {
+                baseTextColor.a = node.isVisited ? 0.78f : 0.55f;
+            }
+
+            label.color = baseTextColor;
+            label.text = FormatShortLabel(node);
+
+            // Completed Red Hanko Stamp (MapIcon_6) in top-right corner
+            if (node.isVisited && completedHankoIcon != null)
+            {
+                GameObject hankoGo = new GameObject("CompletedHanko", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+                hankoGo.transform.SetParent(nodeGo.transform, false);
+
+                RectTransform hRt = hankoGo.GetComponent<RectTransform>();
+                hRt.anchorMin = new Vector2(1f, 1f);
+                hRt.anchorMax = new Vector2(1f, 1f);
+                hRt.pivot = new Vector2(0.5f, 0.5f);
+                hRt.anchoredPosition = new Vector2(-24f, -24f);
+                hRt.sizeDelta = new Vector2(64f, 64f);
+                hRt.localRotation = Quaternion.Euler(0f, 0f, -8f);
+
+                Image hImg = hankoGo.GetComponent<Image>();
+                hImg.sprite = completedHankoIcon;
+                hImg.preserveAspect = true;
+                hImg.raycastTarget = false;
+                hImg.color = Color.white;
+            }
+
+            Button button = nodeGo.GetComponent<Button>();
+            button.targetGraphic = cardImg;
             button.interactable = isSelectable;
 
             if (isSelectable && onNodeSelected != null)
@@ -334,51 +474,46 @@ namespace Game.UI
             }
         }
 
-        private Color ResolveNodeFillColor(MapNode node, bool isSelectable)
+        private Sprite ResolveRoomIcon(MapNode node)
         {
-            if (node.isVisited)
-            {
-                return visitedNodeColor;
-            }
-
-            if (!isSelectable)
-            {
-                return lockedNodeColor;
-            }
-
-            switch (node.nodeType)
-            {
-                case MapNodeType.Chest: return chestSelectableColor;
-                case MapNodeType.Rest: return restSelectableColor;
-                case MapNodeType.Boss: return bossSelectableColor;
-                default: return combatSelectableColor;
-            }
-        }
-
-        private static string FormatNodeLabel(MapNode node, bool isCurrent)
-        {
-            string prefix = node.isVisited ? (isCurrent ? "[BURADASIN]\n" : "[GEÇİLDİ]\n") : string.Empty;
-
             switch (node.nodeType)
             {
                 case MapNodeType.Combat:
-                {
-                    string enemyName = node.assignedEnemy != null ? node.assignedEnemy.enemyName : "Düşman";
-                    return $"{prefix}SAVAŞ\n{enemyName}";
-                }
+                    if (node.assignedEnemy != null &&
+                        node.assignedEnemy.archetype == EnemyArchetype.Heavy &&
+                        eliteIcon != null)
+                    {
+                        return eliteIcon;
+                    }
 
-                case MapNodeType.Chest:
-                    return $"{prefix}SANDIK\nYeni Kanji";
+                    return combatIcon;
 
                 case MapNodeType.Rest:
-                    return $"{prefix}DİNLEN\n+35 HP";
+                    return restIcon != null ? restIcon : combatIcon;
+
+                case MapNodeType.Chest:
+                    return chestIcon != null ? chestIcon : combatIcon;
 
                 case MapNodeType.Boss:
-                {
-                    string bossName = node.assignedEnemy != null ? node.assignedEnemy.enemyName : "Patron";
-                    return $"{prefix}BOSS\n{bossName}";
-                }
+                    return bossIcon != null ? bossIcon : combatIcon;
 
+                default:
+                    return combatIcon;
+            }
+        }
+
+        private static string FormatShortLabel(MapNode node)
+        {
+            switch (node.nodeType)
+            {
+                case MapNodeType.Combat:
+                    return node.assignedEnemy != null ? node.assignedEnemy.enemyName : "Savaş";
+                case MapNodeType.Chest:
+                    return "Sandık";
+                case MapNodeType.Rest:
+                    return "Dinlen";
+                case MapNodeType.Boss:
+                    return node.assignedEnemy != null ? node.assignedEnemy.enemyName : "BOSS";
                 default:
                     return node.nodeType.ToString();
             }
@@ -386,6 +521,8 @@ namespace Game.UI
 
         private void ClearSpawned()
         {
+            _selectableNodeRects.Clear();
+
             for (int i = 0; i < _spawnedVisuals.Count; i++)
             {
                 if (_spawnedVisuals[i] != null)

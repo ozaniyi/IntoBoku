@@ -15,6 +15,7 @@ MonoBehaviour:
   spellId: zehir
   displayName: Zehir
   kanjiSymbol: "\u5929"
+  kanjiIcon: {fileID: 3845616922961865976, guid: a973f9cbdb50a6d47a6977853e63e44d, type: 3}
   spellType: 3
   isStarterSpell: 0
   damage: 10
@@ -26,6 +27,12 @@ MonoBehaviour:
   executeHpThreshold: 0.4
   executeBonusDamage: 0
   cooldownSeconds: 5.5
+  vfxFrames:
+  - {fileID: -7682443314104547875, guid: 3847234d2799a724eb385e578023de78, type: 3}
+  - {fileID: -8218251490351891982, guid: 283f22e3cdfba9e46bdf522bfac8b34b, type: 3}
+  - {fileID: -7635170916788204777, guid: a98c81f30987f384dac0a6e5022fcb3d, type: 3}
+  - {fileID: 7504366896606899509, guid: e8fd0d7cfb329d64e93dd0609fcf6464, type: 3}
+  vfxAnchor: 0
   templateStrokes:
   - points:
     - {x: -0.5, y: 0.5}

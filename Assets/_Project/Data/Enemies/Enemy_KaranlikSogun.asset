@@ -21,5 +21,13 @@ MonoBehaviour:
   hasEnrage: 1
   enrageHpThreshold: 0.5
   enrageSpeedMultiplier: 1.3
+  idleFrames:
+  - {fileID: -4312825915235181049, guid: 7131397b238736b47a046383cf3633fa, type: 3}
+  - {fileID: -4838876869344091502, guid: 444d9fb8ca288e445a09b58304f40454, type: 3}
+  idleFrameRate: 4
+  attackSprite: {fileID: 6435122020051915940, guid: 647e999773b01c1419f5755491095112, type: 3}
+  hurtSprite: {fileID: 0}
+  spriteOffset: {x: 0, y: 0}
+  spriteScale: 2
   placeholderColor: {r: 0.16862746, g: 0.078431375, b: 0.21960784, a: 1}
   placeholderScale: {x: 56, y: 56}

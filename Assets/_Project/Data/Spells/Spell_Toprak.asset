@@ -15,6 +15,7 @@ MonoBehaviour:
   spellId: toprak
   displayName: Toprak
   kanjiSymbol: "\u571F"
+  kanjiIcon: {fileID: 6706539319919159261, guid: 7765bbe17115b914d95d0cdfc64bb961, type: 3}
   spellType: 1
   isStarterSpell: 1
   damage: 0
@@ -26,6 +27,12 @@ MonoBehaviour:
   executeHpThreshold: 0.4
   executeBonusDamage: 0
   cooldownSeconds: 4
+  vfxFrames:
+  - {fileID: 5764765802933297572, guid: 06f00d22daeb27e40b41061a8fb5aa26, type: 3}
+  - {fileID: -5501981579060232542, guid: f168ff5a634facf45b2b676151a502ed, type: 3}
+  - {fileID: 2226204084276612169, guid: 919169da6f4c159429fad11242e3ee3a, type: 3}
+  - {fileID: 4012583082578645298, guid: 626cfe24bff848446a4534b222ea3e21, type: 3}
+  vfxAnchor: 1
   templateStrokes:
   - points:
     - {x: -0.3, y: 0.12}

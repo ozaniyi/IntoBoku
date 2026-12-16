@@ -6,6 +6,16 @@ using UnityEngine;
 namespace Game.Combat
 {
     /// <summary>
+    /// Target anchor point on the combat HUD/arena where a spell's pixel art VFX plays.
+    /// </summary>
+    public enum SpellVfxAnchor
+    {
+        Enemy,
+        PlayerShield,
+        PlayerHp
+    }
+
+    /// <summary>
     /// Serializable single stroke composed of ordered 2D points for Inspector authoring.
     /// </summary>
     [Serializable]
@@ -56,6 +66,7 @@ namespace Game.Combat
         public string spellId;
         public string displayName;
         public string kanjiSymbol;
+        public Sprite kanjiIcon;
         public SpellType spellType;
         public bool isStarterSpell = true;
 
@@ -89,6 +100,10 @@ namespace Game.Combat
         [Header("Cooldown")]
         [Min(0f)]
         public float cooldownSeconds;
+
+        [Header("Pixel Art VFX (4-Frame Sequence)")]
+        public Sprite[] vfxFrames;
+        public SpellVfxAnchor vfxAnchor = SpellVfxAnchor.Enemy;
 
         [Header("Gesture Template")]
         public List<StrokeData> templateStrokes = new List<StrokeData>();

@@ -15,6 +15,7 @@ MonoBehaviour:
   spellId: kesik
   displayName: Kesik
   kanjiSymbol: "\u4E00"
+  kanjiIcon: {fileID: 926700664073846605, guid: 192beafa817c9f7428e89cfc33451c4a, type: 3}
   spellType: 0
   isStarterSpell: 1
   damage: 15
@@ -26,6 +27,12 @@ MonoBehaviour:
   executeHpThreshold: 0.4
   executeBonusDamage: 0
   cooldownSeconds: 1.5
+  vfxFrames:
+  - {fileID: -2735496059071085586, guid: 032f3dc74a5442045be2388b47f6e21b, type: 3}
+  - {fileID: -4694268913463424363, guid: a92fd9600da3af84a9046dfdbeafab2d, type: 3}
+  - {fileID: 7388737551572552694, guid: a3779acce6586c246b7b341b1941b3ad, type: 3}
+  - {fileID: -8831611596426320260, guid: 620c85fa82f50e94da1d63dd72e146c8, type: 3}
+  vfxAnchor: 0
   templateStrokes:
   - points:
     - {x: -0.5, y: 0}

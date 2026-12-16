@@ -10,6 +10,7 @@ namespace Game.UI
     [Serializable]
     public class SpellSlotView
     {
+        public Image kanjiIconImage;
         public Text kanjiText;
         public Text nameText;
         public Image cooldownFillImage;
@@ -31,8 +32,8 @@ namespace Game.UI
         [SerializeField] private List<SpellSlotView> slots = new List<SpellSlotView>();
 
         [Header("Visual Tints")]
-        [SerializeField] private Color readyBackgroundColor = new Color(0.91f, 0.85f, 0.72f, 0.95f);
-        [SerializeField] private Color cooldownBackgroundColor = new Color(0.76f, 0.70f, 0.59f, 0.95f);
+        [SerializeField] private Color readyBackgroundColor = Color.white;
+        [SerializeField] private Color cooldownBackgroundColor = new Color(0.80f, 0.78f, 0.76f, 1f);
 
         private readonly Dictionary<SpellData, SpellSlotView> _slotBySpell = new Dictionary<SpellData, SpellSlotView>();
         private Font _kanjiFont;
@@ -107,15 +108,33 @@ namespace Game.UI
                 SpellData spell = drawingPad.activeSpells[i];
                 _slotBySpell[spell] = slot;
 
+                bool useIcon = spell.kanjiIcon != null && slot.kanjiIconImage != null;
+                if (slot.kanjiIconImage != null)
+                {
+                    if (useIcon)
+                    {
+                        slot.kanjiIconImage.sprite = spell.kanjiIcon;
+                        slot.kanjiIconImage.preserveAspect = true;
+                        slot.kanjiIconImage.raycastTarget = false;
+                        slot.kanjiIconImage.color = Color.white;
+                    }
+
+                    slot.kanjiIconImage.gameObject.SetActive(useIcon);
+                }
+
                 string glyph = ResolveKanjiGlyph(spell);
                 if (slot.kanjiText != null)
                 {
-                    if (_kanjiFont != null)
+                    slot.kanjiText.gameObject.SetActive(!useIcon);
+                    if (!useIcon)
                     {
-                        slot.kanjiText.font = _kanjiFont;
-                    }
+                        if (_kanjiFont != null)
+                        {
+                            slot.kanjiText.font = _kanjiFont;
+                        }
 
-                    slot.kanjiText.text = glyph;
+                        slot.kanjiText.text = glyph;
+                    }
 
                     if (slot.nameText != null)
                     {
@@ -124,12 +143,12 @@ namespace Game.UI
                 }
                 else if (slot.nameText != null)
                 {
-                    if (_kanjiFont != null)
+                    if (!useIcon && _kanjiFont != null)
                     {
                         slot.nameText.font = _kanjiFont;
                     }
 
-                    slot.nameText.text = string.IsNullOrEmpty(glyph)
+                    slot.nameText.text = useIcon || string.IsNullOrEmpty(glyph)
                         ? spell.displayName
                         : $"{glyph}\n{spell.displayName}";
                 }

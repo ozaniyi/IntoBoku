@@ -23,8 +23,8 @@ namespace Game.Combat
         [SerializeField] private Color poisonTintColor = new Color(0.28f, 0.48f, 0.22f, 1f);
         [SerializeField] private Color enrageTintColor = new Color(0.58f, 0.04f, 0.12f, 1f);
         [SerializeField] private Color telegraphTintColor = new Color(0.95f, 0.22f, 0.18f, 1f);
-        [SerializeField] private Color hitFlashColor = new Color(1f, 0.88f, 0.88f, 1f);
-        [SerializeField, Min(0.01f)] private float hitFlashDuration = 0.1f;
+        [SerializeField] private Color hitFlashColor = new Color(0.988f, 0.973f, 0.918f, 1f); // #FCF8EA
+        [SerializeField, Min(0.01f)] private float hitFlashDuration = 0.08f;
         [SerializeField, Min(0.1f)] private float poisonTickInterval = 1.0f;
 
         [Header("Telegraph Settings")]
@@ -76,6 +76,15 @@ namespace Game.Combat
         private float _lungeDuration;
         private float _lungeDistance;
 
+        private bool _usesCustomSprite;
+        private Sprite _placeholderSprite;
+        private Material _originalMaterial;
+        private Material _solidFlashMaterial;
+        private float _idleAnimTimer;
+        private float _attackSpriteTimer;
+        private float _hurtSpriteTimer;
+
+        private Vector3 _anchorPosition;
         private Vector3 _basePosition;
         private Vector3 _baseScale;
         private bool _baseTransformCaptured;
@@ -88,6 +97,7 @@ namespace Game.Combat
             }
 
             CaptureBaseTransform();
+            SetupFlashMaterial();
 
             if (defaultEnemyData != null)
             {
@@ -99,10 +109,26 @@ namespace Game.Combat
             }
         }
 
+        private void OnDisable()
+        {
+            RestoreOriginalMaterial();
+        }
+
+        private void OnDestroy()
+        {
+            RestoreOriginalMaterial();
+            if (_solidFlashMaterial != null)
+            {
+                Destroy(_solidFlashMaterial);
+                _solidFlashMaterial = null;
+            }
+        }
+
         private void Update()
         {
             UpdateHitFlash();
             UpdateMotionTimers();
+            UpdateSpriteAnimation();
 
             if (!_isCombatActive || IsDead)
             {
@@ -142,24 +168,45 @@ namespace Game.Combat
         }
 
         /// <summary>
-        /// Loads stats, armor, enrage settings, and placeholder visuals from an EnemyData asset.
+        /// Loads stats, armor, enrage settings, and pixel art or placeholder visuals from an EnemyData asset.
         /// </summary>
         public void Initialize(EnemyData data)
         {
             CaptureBaseTransform();
             _currentData = data;
+            _idleAnimTimer = 0f;
+            _attackSpriteTimer = 0f;
+            _hurtSpriteTimer = 0f;
 
             if (data != null)
             {
                 maxHp = Mathf.Max(1, data.maxHp);
                 attackInterval = Mathf.Max(0.1f, data.attackInterval);
                 attackDamage = Mathf.Max(1, data.attackDamage);
-                baseColor = data.placeholderColor;
 
-                if (data.placeholderScale.x > 0f && data.placeholderScale.y > 0f)
+                if (data.HasCustomSprites)
                 {
-                    _baseScale = new Vector3(data.placeholderScale.x, data.placeholderScale.y, 1f);
+                    _usesCustomSprite = true;
+                    baseColor = Color.white;
+                    float scale = Mathf.Max(1f, data.spriteScale);
+                    _baseScale = new Vector3(scale, scale, 1f);
+                    _basePosition = _anchorPosition + new Vector3(data.spriteOffset.x, data.spriteOffset.y, 0f);
                 }
+                else
+                {
+                    _usesCustomSprite = false;
+                    baseColor = data.placeholderColor;
+                    _basePosition = _anchorPosition;
+                    if (data.placeholderScale.x > 0f && data.placeholderScale.y > 0f)
+                    {
+                        _baseScale = new Vector3(data.placeholderScale.x, data.placeholderScale.y, 1f);
+                    }
+                }
+            }
+            else
+            {
+                _usesCustomSprite = false;
+                _basePosition = _anchorPosition;
             }
 
             ResetUnit();
@@ -187,6 +234,9 @@ namespace Game.Combat
             _hitFlashTimer = 0f;
             _recoilTimer = 0f;
             _lungeTimer = 0f;
+            _idleAnimTimer = 0f;
+            _attackSpriteTimer = 0f;
+            _hurtSpriteTimer = 0f;
             _poisonDamagePerTick = 0;
             _poisonRemaining = 0f;
             _poisonTickAccumulator = 0f;
@@ -194,6 +244,7 @@ namespace Game.Combat
             _isCombatActive = true;
 
             ResetTelegraphTransform();
+            ApplyActiveSprite();
             ApplyCurrentVisualColor();
 
             if (wasPoisoned)
@@ -235,6 +286,8 @@ namespace Game.Combat
             if (_currentHp <= 0)
             {
                 _isCombatActive = false;
+                _hitFlashTimer = 0f;
+                RestoreOriginalMaterial();
                 ResetTelegraphTransform();
                 ClearPoisonInternal();
                 OnDied?.Invoke();
@@ -330,7 +383,7 @@ namespace Game.Combat
         }
 
         /// <summary>
-        /// Triggers a brief upward/sideways recoil shake when struck.
+        /// Triggers a brief upward/sideways recoil shake and optional hurtSprite override (0.18s) when struck.
         /// </summary>
         public void TriggerRecoil(float distance = 0.32f, float duration = 0.14f)
         {
@@ -338,16 +391,110 @@ namespace Game.Combat
             _recoilDuration = Mathf.Max(0.02f, duration);
             _recoilTimer = _recoilDuration;
             _recoilDirX = UnityEngine.Random.value < 0.5f ? -1f : 1f;
+
+            if (_usesCustomSprite && _currentData != null && _currentData.hurtSprite != null)
+            {
+                _hurtSpriteTimer = 0.18f;
+                ApplyActiveSprite();
+            }
         }
 
         /// <summary>
-        /// Triggers a quick downward lunge toward the player when attacking.
+        /// Triggers a quick downward lunge toward the player and optional attackSprite override (0.25s).
         /// </summary>
         public void TriggerAttackLunge(float distance = 0.85f, float duration = 0.22f)
         {
             _lungeDistance = distance;
             _lungeDuration = Mathf.Max(0.05f, duration);
             _lungeTimer = _lungeDuration;
+
+            if (_usesCustomSprite && _currentData != null && _currentData.attackSprite != null)
+            {
+                _attackSpriteTimer = 0.25f;
+                ApplyActiveSprite();
+            }
+        }
+
+        private void UpdateSpriteAnimation()
+        {
+            if (!_usesCustomSprite || _currentData == null)
+            {
+                return;
+            }
+
+            float dt = Time.deltaTime;
+            if (_hurtSpriteTimer > 0f)
+            {
+                _hurtSpriteTimer = Mathf.Max(0f, _hurtSpriteTimer - dt);
+            }
+
+            if (_attackSpriteTimer > 0f)
+            {
+                _attackSpriteTimer = Mathf.Max(0f, _attackSpriteTimer - dt);
+            }
+
+            if (!IsDead && _currentData.idleFrames != null && _currentData.idleFrames.Length > 1)
+            {
+                float rate = Mathf.Max(0.1f, _currentData.idleFrameRate);
+                _idleAnimTimer += dt * rate;
+            }
+
+            ApplyActiveSprite();
+        }
+
+        private void ApplyActiveSprite()
+        {
+            if (spriteRenderer == null)
+            {
+                return;
+            }
+
+            if (!_usesCustomSprite || _currentData == null)
+            {
+                if (_placeholderSprite != null && spriteRenderer.sprite != _placeholderSprite)
+                {
+                    spriteRenderer.sprite = _placeholderSprite;
+                }
+
+                return;
+            }
+
+            if (_hurtSpriteTimer > 0f && _currentData.hurtSprite != null)
+            {
+                spriteRenderer.sprite = _currentData.hurtSprite;
+                return;
+            }
+
+            if (_attackSpriteTimer > 0f && _currentData.attackSprite != null)
+            {
+                spriteRenderer.sprite = _currentData.attackSprite;
+                return;
+            }
+
+            Sprite[] frames = _currentData.idleFrames;
+            if (frames != null && frames.Length > 0)
+            {
+                int idx = Mathf.FloorToInt(_idleAnimTimer) % frames.Length;
+                if (idx < 0) idx = 0;
+
+                Sprite target = frames[idx];
+                if (target == null)
+                {
+                    for (int i = 0; i < frames.Length; i++)
+                    {
+                        if (frames[i] != null)
+                        {
+                            target = frames[i];
+                            break;
+                        }
+                    }
+                }
+
+                if (target != null)
+                {
+                    spriteRenderer.sprite = target;
+                }
+            }
         }
 
         private void UpdateMotionTimers()
@@ -371,12 +518,15 @@ namespace Game.Combat
             }
 
             Vector3 offset = Vector3.zero;
-            float scaleMultiplier = 1f;
+            float scaleX = 1f;
+            float scaleY = 1f;
 
             if (IsTelegraphing)
             {
                 float t = Mathf.InverseLerp(telegraphThreshold, 1f, AttackProgress);
-                scaleMultiplier = 1f + telegraphScaleBoost * (0.5f + 0.5f * Mathf.Sin(Time.time * 26f)) + (0.04f * t);
+                float teleScale = 1f + telegraphScaleBoost * (0.5f + 0.5f * Mathf.Sin(Time.time * 26f)) + (0.04f * t);
+                scaleX *= teleScale;
+                scaleY *= teleScale;
                 offset.x += Mathf.Sin(Time.time * 52f) * telegraphShakeAmplitude * (0.5f + 0.5f * t);
                 offset.y += Mathf.Cos(Time.time * 44f) * telegraphShakeAmplitude * 0.45f;
             }
@@ -384,9 +534,11 @@ namespace Game.Combat
             if (_recoilTimer > 0f && _recoilDuration > 0f)
             {
                 float norm = _recoilTimer / _recoilDuration; // 1 -> 0
-                float wave = Mathf.Sin(norm * Mathf.PI);
-                offset.y += wave * _recoilDistance;
-                offset.x += Mathf.Sin(norm * Mathf.PI * 3f) * _recoilDistance * 0.45f * _recoilDirX;
+                float squash = Mathf.Sin(norm * Mathf.PI);
+                scaleX *= Mathf.Lerp(1f, 1.07f, squash);
+                scaleY *= Mathf.Lerp(1f, 0.93f, squash);
+                offset.x += Mathf.Sin(norm * Mathf.PI * 5f) * _recoilDistance * _recoilDirX;
+                offset.y += squash * _recoilDistance * 0.25f;
             }
 
             if (_lungeTimer > 0f && _lungeDuration > 0f)
@@ -394,11 +546,13 @@ namespace Game.Combat
                 float progress = 1f - (_lungeTimer / _lungeDuration); // 0 -> 1
                 float curve = Mathf.Sin(progress * Mathf.PI);
                 offset.y -= curve * _lungeDistance;
-                scaleMultiplier *= 1f + 0.08f * curve;
+                float lungeScale = 1f + 0.08f * curve;
+                scaleX *= lungeScale;
+                scaleY *= lungeScale;
             }
 
             transform.position = _basePosition + offset;
-            transform.localScale = new Vector3(_baseScale.x * scaleMultiplier, _baseScale.y * scaleMultiplier, _baseScale.z);
+            transform.localScale = new Vector3(_baseScale.x * scaleX, _baseScale.y * scaleY, _baseScale.z);
         }
 
         private void ResetTelegraphTransform()
@@ -421,8 +575,14 @@ namespace Game.Combat
                 return;
             }
 
-            _basePosition = transform.position;
+            _anchorPosition = transform.position;
+            _basePosition = _anchorPosition;
             _baseScale = transform.localScale;
+            if (spriteRenderer != null)
+            {
+                _placeholderSprite = spriteRenderer.sprite;
+            }
+
             _baseTransformCaptured = true;
         }
 
@@ -461,6 +621,32 @@ namespace Game.Combat
             }
         }
 
+        private void SetupFlashMaterial()
+        {
+            if (spriteRenderer == null)
+            {
+                return;
+            }
+
+            _originalMaterial = spriteRenderer.sharedMaterial;
+            Shader flashShader = Shader.Find("GUI/Text Shader");
+            if (flashShader != null)
+            {
+                _solidFlashMaterial = new Material(flashShader)
+                {
+                    name = "Runtime_EnemySolidWhiteFlash"
+                };
+            }
+        }
+
+        private void RestoreOriginalMaterial()
+        {
+            if (spriteRenderer != null && _originalMaterial != null && spriteRenderer.sharedMaterial != _originalMaterial)
+            {
+                spriteRenderer.sharedMaterial = _originalMaterial;
+            }
+        }
+
         private void ApplyCurrentVisualColor()
         {
             if (spriteRenderer == null)
@@ -470,9 +656,16 @@ namespace Game.Combat
 
             if (_hitFlashTimer > 0f)
             {
+                if (_solidFlashMaterial != null)
+                {
+                    spriteRenderer.sharedMaterial = _solidFlashMaterial;
+                }
+
                 spriteRenderer.color = hitFlashColor;
                 return;
             }
+
+            RestoreOriginalMaterial();
 
             Color activeColor = baseColor;
             if (_isEnraged)

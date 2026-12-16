@@ -20,9 +20,12 @@ namespace Game.UI
         [SerializeField] private Image playerHpFill;
         [SerializeField] private Text playerHpText;
         [SerializeField] private Image shieldBadgeBackground;
+        [SerializeField] private Image shieldInnerFill;
         [SerializeField] private Text shieldCountText;
-        [SerializeField] private Color shieldInactiveColor = new Color(0.55f, 0.50f, 0.44f, 0.65f);
-        [SerializeField] private Color shieldActiveColor = new Color(0.18f, 0.48f, 0.68f, 0.95f);
+        [SerializeField] private Color shieldInactiveColor = new Color(0.173f, 0.145f, 0.133f, 1f); // #2C2522
+        [SerializeField] private Color shieldActiveColor = new Color(0.227f, 0.431f, 0.596f, 1f);   // #3A6E98
+        [SerializeField] private Color shieldTextInactiveColor = new Color(0.722f, 0.682f, 0.604f, 1f); // #B8AE9A
+        [SerializeField] private Color shieldTextActiveColor = new Color(0.957f, 0.925f, 0.847f, 1f);   // #F4ECD8
 
         [Header("Enemy HUD")]
         [SerializeField] private Text enemyInfoText;
@@ -242,14 +245,21 @@ namespace Game.UI
 
         private void HandleShieldChanged(int shieldCharges)
         {
+            bool active = shieldCharges > 0;
+
             if (shieldCountText != null)
             {
                 shieldCountText.text = $"Kalkan: {shieldCharges}";
+                shieldCountText.color = active ? shieldTextActiveColor : shieldTextInactiveColor;
             }
 
-            if (shieldBadgeBackground != null)
+            if (shieldInnerFill != null)
             {
-                shieldBadgeBackground.color = shieldCharges > 0 ? shieldActiveColor : shieldInactiveColor;
+                shieldInnerFill.color = active ? shieldActiveColor : shieldInactiveColor;
+            }
+            else if (shieldBadgeBackground != null)
+            {
+                shieldBadgeBackground.color = active ? shieldActiveColor : Color.white;
             }
         }
 

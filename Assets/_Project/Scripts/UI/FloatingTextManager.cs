@@ -25,6 +25,7 @@ namespace Game.UI
 
         [Header("Container & Timing")]
         [SerializeField] private RectTransform spawnLayer;
+        [SerializeField] private Font boldFont;
         [SerializeField] private float defaultDuration = 0.80f;
         [SerializeField] private float defaultFloatDistance = 125f;
         [SerializeField] private float horizontalJitter = 44f;
@@ -44,7 +45,7 @@ namespace Game.UI
 
         private void Awake()
         {
-            _uiFont = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            _uiFont = boldFont != null ? boldFont : Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             if (spawnLayer == null)
             {
                 spawnLayer = transform as RectTransform;
@@ -107,22 +108,22 @@ namespace Game.UI
 
             if (isPoison)
             {
-                SpawnNormalized(new Vector2(0.50f, 0.78f), $"-{amount}", poisonDamageColor, 42, 0.80f, 110f, true);
+                SpawnNormalized(new Vector2(0.50f, 0.72f), $"-{amount}", poisonDamageColor, 42, 0.80f, 90f, true);
                 return;
             }
 
             if (isHeavyOrExecute)
             {
-                SpawnNormalized(new Vector2(0.50f, 0.80f), $"-{amount}!", heavyDamageColor, 64, 0.85f, 145f, true);
+                SpawnNormalized(new Vector2(0.50f, 0.75f), $"-{amount}!", heavyDamageColor, 64, 0.85f, 100f, true);
                 return;
             }
 
-            SpawnNormalized(new Vector2(0.50f, 0.79f), $"-{amount}", normalDamageColor, 48, 0.80f, 125f, true);
+            SpawnNormalized(new Vector2(0.50f, 0.74f), $"-{amount}", normalDamageColor, 48, 0.80f, 95f, true);
         }
 
         public void ShowEnemyStunned()
         {
-            SpawnNormalized(new Vector2(0.50f, 0.72f), "BASTIRILDI!", stunColor, 44, 0.80f, 105f, false);
+            SpawnNormalized(new Vector2(0.50f, 0.66f), "BASTIRILDI!", stunColor, 44, 0.80f, 80f, false);
         }
 
         public void ShowPlayerShieldGain(int amount)
@@ -157,12 +158,12 @@ namespace Game.UI
 
         public void ShowPadCooldownWarning()
         {
-            SpawnNormalized(new Vector2(0.50f, 0.56f), "BEKLEMEDE", warningColor, 38, 0.65f, 70f, false);
+            SpawnNormalized(new Vector2(0.50f, 0.48f), "BEKLEMEDE", warningColor, 38, 0.65f, 70f, false);
         }
 
         public void ShowPadInvalidWarning()
         {
-            SpawnNormalized(new Vector2(0.50f, 0.56f), "GEÇERSİZ", invalidColor, 38, 0.65f, 70f, false);
+            SpawnNormalized(new Vector2(0.50f, 0.48f), "GEÇERSİZ", invalidColor, 38, 0.65f, 70f, false);
         }
 
         public void ClearAll()

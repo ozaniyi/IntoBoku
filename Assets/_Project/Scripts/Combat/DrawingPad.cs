@@ -2,8 +2,11 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using Game.Recognition;
+using Game.UI;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.Controls;
+using TouchPhase = UnityEngine.InputSystem.TouchPhase;
 
 namespace Game.Combat
 {
@@ -22,6 +25,7 @@ namespace Game.Combat
         [Header("Scene References")]
         [SerializeField] private Camera targetCamera;
         [SerializeField] private RectTransform drawingArea;
+        [SerializeField] private PixelInkCanvas pixelInkCanvas;
         [SerializeField] private InkTrail inkTrail;
 
         [Header("Recognition Settings")]
@@ -49,6 +53,7 @@ namespace Game.Combat
         private bool _ownsFallbackActions;
 
         private bool _isDrawing;
+        private int _activeTouchId = -1;
         private bool _isWaitingForNextStroke;
         private float _multiStrokeTimer;
         private float _accumulatedLength;
@@ -62,7 +67,21 @@ namespace Game.Combat
                 targetCamera = Camera.main;
             }
 
-            if (inkTrail == null)
+            if (pixelInkCanvas == null && drawingArea != null)
+            {
+                pixelInkCanvas = drawingArea.GetComponentInChildren<PixelInkCanvas>(true);
+            }
+
+            if (pixelInkCanvas != null)
+            {
+                // Disable legacy LineRenderer trail so both visual layers never overlap.
+                if (inkTrail != null)
+                {
+                    inkTrail.ClearAll();
+                    inkTrail.gameObject.SetActive(false);
+                }
+            }
+            else if (inkTrail == null)
             {
                 inkTrail = GetComponentInChildren<InkTrail>();
                 if (inkTrail == null)
@@ -116,6 +135,17 @@ namespace Game.Combat
 
         private void Update()
         {
+            // Dedicated single-finger touch tracking on Android/mobile so palm or 2nd finger never causes stroke jumps.
+            if (TryProcessTouchscreenInput())
+            {
+                if (!_isDrawing && _isWaitingForNextStroke)
+                {
+                    TickMultiStrokeTimer();
+                }
+
+                return;
+            }
+
             if (_pressAction == null || _positionAction == null)
             {
                 return;
@@ -146,12 +176,99 @@ namespace Game.Combat
             }
             else if (_isWaitingForNextStroke)
             {
-                _multiStrokeTimer -= Time.unscaledDeltaTime;
-                if (_multiStrokeTimer <= 0f)
+                TickMultiStrokeTimer();
+            }
+        }
+
+        private void TickMultiStrokeTimer()
+        {
+            _multiStrokeTimer -= Time.unscaledDeltaTime;
+            if (_multiStrokeTimer <= 0f)
+            {
+                EvaluateAndReset();
+            }
+        }
+
+        private bool TryProcessTouchscreenInput()
+        {
+            Touchscreen touchscreen = Touchscreen.current;
+            if (touchscreen == null)
+            {
+                return false;
+            }
+
+            bool anyActiveTouch = false;
+            var touches = touchscreen.touches;
+
+            if (_activeTouchId >= 0)
+            {
+                // Track ONLY the locked primary finger ID until it lifts or cancels
+                for (int i = 0; i < touches.Count; i++)
                 {
-                    EvaluateAndReset();
+                    TouchControl touch = touches[i];
+                    if (touch.touchId.ReadValue() != _activeTouchId)
+                    {
+                        continue;
+                    }
+
+                    anyActiveTouch = true;
+                    TouchPhase phase = touch.phase.ReadValue();
+                    Vector2 pos = touch.position.ReadValue();
+
+                    if (phase == TouchPhase.Moved || phase == TouchPhase.Stationary)
+                    {
+                        if (_isDrawing)
+                        {
+                            ContinueStroke(pos);
+                        }
+                    }
+                    else if (phase == TouchPhase.Ended || phase == TouchPhase.Canceled || phase == TouchPhase.None)
+                    {
+                        if (_isDrawing)
+                        {
+                            EndStroke(pos);
+                        }
+
+                        _activeTouchId = -1;
+                    }
+
+                    return true;
+                }
+
+                // Locked finger disappeared cleanly
+                if (_isDrawing)
+                {
+                    EndStroke(ReadPointerPosition());
+                }
+
+                _activeTouchId = -1;
+                return true;
+            }
+
+            // Look for a new finger beginning inside DrawingArea
+            for (int i = 0; i < touches.Count; i++)
+            {
+                TouchControl touch = touches[i];
+                TouchPhase phase = touch.phase.ReadValue();
+                if (phase == TouchPhase.None)
+                {
+                    continue;
+                }
+
+                anyActiveTouch = true;
+                if (phase == TouchPhase.Began)
+                {
+                    Vector2 pos = touch.position.ReadValue();
+                    if (IsInsideDrawingArea(pos))
+                    {
+                        _activeTouchId = touch.touchId.ReadValue();
+                        BeginStroke(pos);
+                        return true;
+                    }
                 }
             }
+
+            return anyActiveTouch;
         }
 
         /// <summary>
@@ -236,12 +353,17 @@ namespace Game.Combat
         public void CancelCurrentGesture()
         {
             _isDrawing = false;
+            _activeTouchId = -1;
             _isWaitingForNextStroke = false;
             _multiStrokeTimer = 0f;
             _accumulatedLength = 0f;
             _currentStrokeId = -1;
             _recordedPoints.Clear();
-            inkTrail?.ClearAll();
+            pixelInkCanvas?.ClearImmediate();
+            if (pixelInkCanvas == null)
+            {
+                inkTrail?.ClearAll();
+            }
         }
 
         private void SetupInputActions()
@@ -287,11 +409,23 @@ namespace Game.Combat
             _lastWorldPoint = worldPoint;
 
             _recordedPoints.Add(new Point2D(worldPoint.x, worldPoint.y, _currentStrokeId));
-            inkTrail?.BeginStroke(worldPoint);
+            if (pixelInkCanvas != null)
+            {
+                pixelInkCanvas.BeginStroke(screenPosition);
+            }
+            else
+            {
+                inkTrail?.BeginStroke(worldPoint);
+            }
         }
 
         private void ContinueStroke(Vector2 screenPosition)
         {
+            if (pixelInkCanvas != null)
+            {
+                pixelInkCanvas.ContinueStroke(screenPosition);
+            }
+
             Vector3 worldPoint = ScreenToInkWorldPoint(screenPosition);
             float distance = Vector2.Distance(_lastWorldPoint, worldPoint);
 
@@ -304,7 +438,10 @@ namespace Game.Combat
             _lastWorldPoint = worldPoint;
 
             _recordedPoints.Add(new Point2D(worldPoint.x, worldPoint.y, _currentStrokeId));
-            inkTrail?.AddPoint(worldPoint);
+            if (pixelInkCanvas == null)
+            {
+                inkTrail?.AddPoint(worldPoint);
+            }
         }
 
         private void EndStroke(Vector2 screenPosition)
@@ -316,10 +453,21 @@ namespace Game.Combat
                 _accumulatedLength += distance;
                 _lastWorldPoint = worldPoint;
                 _recordedPoints.Add(new Point2D(worldPoint.x, worldPoint.y, _currentStrokeId));
-                inkTrail?.AddPoint(worldPoint);
+                if (pixelInkCanvas == null)
+                {
+                    inkTrail?.AddPoint(worldPoint);
+                }
             }
 
-            inkTrail?.EndStroke();
+            if (pixelInkCanvas != null)
+            {
+                pixelInkCanvas.EndStroke(screenPosition);
+            }
+            else
+            {
+                inkTrail?.EndStroke();
+            }
+
             _isDrawing = false;
             _isWaitingForNextStroke = true;
             _multiStrokeTimer = multiStrokeTimeout;
@@ -387,20 +535,46 @@ namespace Game.Combat
                     _spellsByTemplateName.TryGetValue(result.TemplateName, out SpellData matchedSpell))
                 {
                     Debug.Log($"[DrawingPad] MATCH: {matchedSpell.displayName} (Score: {formattedScore})");
+                    pixelInkCanvas?.PlayMatchFade(ResolveMatchGlowColor(matchedSpell));
                     OnSpellRecognized?.Invoke(matchedSpell, result);
                 }
                 else
                 {
                     string bestName = ResolveDisplayName(result.TemplateName);
                     Debug.Log($"[DrawingPad] FAIL: Best={bestName} (Score: {formattedScore})");
+                    pixelInkCanvas?.PlayFailFade();
                     OnSpellFailed?.Invoke(result);
                 }
+            }
+            else
+            {
+                pixelInkCanvas?.ClearImmediate();
             }
 
             _recordedPoints.Clear();
             _accumulatedLength = 0f;
             _currentStrokeId = -1;
-            inkTrail?.ClearAll();
+            if (pixelInkCanvas == null)
+            {
+                inkTrail?.ClearAll();
+            }
+        }
+
+        private static Color ResolveMatchGlowColor(SpellData spell)
+        {
+            if (spell == null)
+            {
+                return new Color(0.831f, 0.635f, 0.298f, 1f); // #D4A24C warm gold
+            }
+
+            switch (spell.spellType)
+            {
+                case SpellType.Attack:
+                case SpellType.Execute:
+                    return new Color(0.878f, 0.310f, 0.243f, 1f); // #E04F3E crimson
+                default:
+                    return new Color(0.831f, 0.635f, 0.298f, 1f); // #D4A24C gold
+            }
         }
 
         private bool IsInsideDrawingArea(Vector2 screenPosition)
@@ -421,10 +595,10 @@ namespace Game.Combat
             {
                 Vector3 viewportPoint = targetCamera.ScreenToViewportPoint(screenPosition);
                 return viewportPoint.x >= 0f && viewportPoint.x <= 1f &&
-                       viewportPoint.y >= 0f && viewportPoint.y <= 0.55f;
+                       viewportPoint.y >= 0f && viewportPoint.y <= 0.462f;
             }
 
-            return screenPosition.y >= 0f && screenPosition.y <= Screen.height * 0.55f;
+            return screenPosition.y >= 0f && screenPosition.y <= Screen.height * 0.462f;
         }
 
         private Vector3 ScreenToInkWorldPoint(Vector2 screenPosition)

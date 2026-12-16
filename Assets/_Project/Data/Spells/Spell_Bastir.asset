@@ -15,6 +15,7 @@ MonoBehaviour:
   spellId: bastir
   displayName: "Bast\u0131r"
   kanjiSymbol: "\u4E0B"
+  kanjiIcon: {fileID: 2503745508756073235, guid: 8536f53c22c13ed45b91442c9042bc4f, type: 3}
   spellType: 2
   isStarterSpell: 1
   damage: 20
@@ -26,6 +27,12 @@ MonoBehaviour:
   executeHpThreshold: 0.4
   executeBonusDamage: 0
   cooldownSeconds: 6
+  vfxFrames:
+  - {fileID: -2037747804711033615, guid: c33644f82e2dab9458dc86160ed0d79f, type: 3}
+  - {fileID: -5200986726624217446, guid: 5fac5f97e090eaf449b95b894264636f, type: 3}
+  - {fileID: 1971511130639281682, guid: 22af31bc04922324e9796b54042bef0f, type: 3}
+  - {fileID: -2151338306176351023, guid: 971c52f1cd775ce47aa91f0b5a98db9c, type: 3}
+  vfxAnchor: 0
   templateStrokes:
   - points:
     - {x: -0.5, y: 0.5}

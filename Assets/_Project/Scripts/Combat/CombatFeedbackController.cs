@@ -24,6 +24,8 @@ namespace Game.Combat
 
         [Header("Feedback Systems")]
         [SerializeField] private FloatingTextManager floatingTextManager;
+        [SerializeField] private SpellVfxController spellVfxController;
+        [SerializeField] private ScreenVignetteFlash screenVignette;
         [SerializeField] private ProceduralSfxManager sfxManager;
         [SerializeField] private ParticleSystem pixelBurstParticles;
 
@@ -51,6 +53,8 @@ namespace Game.Combat
             if (cooldownManager == null) cooldownManager = FindFirstObjectByType<SpellCooldownManager>();
             if (targetCamera == null) targetCamera = Camera.main;
             if (floatingTextManager == null) floatingTextManager = FindFirstObjectByType<FloatingTextManager>(FindObjectsInactive.Include);
+            if (spellVfxController == null) spellVfxController = FindFirstObjectByType<SpellVfxController>(FindObjectsInactive.Include);
+            if (screenVignette == null) screenVignette = FindFirstObjectByType<ScreenVignetteFlash>(FindObjectsInactive.Include);
             if (sfxManager == null) sfxManager = FindFirstObjectByType<ProceduralSfxManager>();
 
             CaptureCameraOrigin();
@@ -117,6 +121,7 @@ namespace Game.Combat
             }
 
             RestoreCameraPosition();
+            screenVignette?.ClearImmediate();
         }
 
         private void Update()
@@ -133,6 +138,7 @@ namespace Game.Combat
             }
 
             TriggerKanjiStamp(spell.kanjiSymbol);
+            spellVfxController?.PlaySpellVfx(spell);
             sfxManager?.PlaySpellCast(spell.spellType);
 
             Vector3 burstPos = GetBurstPositionForSpell(spell.spellType);
@@ -143,10 +149,7 @@ namespace Game.Combat
             switch (spell.spellType)
             {
                 case SpellType.Attack:
-                    if (spell.damage >= 35) // Heavy attack (火 Alev)
-                    {
-                        TriggerCameraShake(0.30f, 0.16f);
-                    }
+                    TriggerCameraShake(spell.damage >= 35 ? 0.28f : 0.18f, 0.11f);
                     break;
 
                 case SpellType.Shield:
@@ -155,11 +158,19 @@ namespace Game.Combat
 
                 case SpellType.Stun:
                     floatingTextManager?.ShowEnemyStunned();
-                    TriggerCameraShake(0.28f, 0.15f);
+                    TriggerCameraShake(0.24f, 0.11f);
+                    break;
+
+                case SpellType.Poison:
+                    TriggerCameraShake(0.18f, 0.11f);
+                    break;
+
+                case SpellType.Heal:
+                    screenVignette?.FlashHeal();
                     break;
 
                 case SpellType.Execute:
-                    TriggerCameraShake(isExecuteBonus ? 0.50f : 0.32f, isExecuteBonus ? 0.24f : 0.16f);
+                    TriggerCameraShake(isExecuteBonus ? 0.48f : 0.34f, 0.22f);
                     break;
             }
         }
@@ -199,6 +210,8 @@ namespace Game.Combat
         private void HandlePlayerBlocked()
         {
             floatingTextManager?.ShowPlayerBlocked();
+            screenVignette?.FlashShieldBlock();
+            TriggerCameraShake(0.15f, 0.09f);
             sfxManager?.PlayShieldBlock();
             EmitPixelBurst(new Vector3(0f, 4.5f, 0f), new Color(0.24f, 0.56f, 0.78f, 1f), 14);
         }
@@ -206,6 +219,7 @@ namespace Game.Combat
         private void HandlePlayerDamaged(int damage)
         {
             floatingTextManager?.ShowPlayerDamage(damage);
+            screenVignette?.FlashPlayerHurt();
             sfxManager?.PlayPlayerHurt();
             TriggerCameraShake(0.38f, 0.18f);
         }
@@ -232,6 +246,10 @@ namespace Game.Combat
 
         private void HandleCombatEnded(CombatState finalState)
         {
+            RestoreCameraPosition();
+            spellVfxController?.ClearAll();
+            screenVignette?.ClearImmediate();
+
             if (finalState == CombatState.Victory)
             {
                 sfxManager?.PlayVictory();
@@ -246,6 +264,8 @@ namespace Game.Combat
         {
             RestoreCameraPosition();
             floatingTextManager?.ClearAll();
+            spellVfxController?.ClearAll();
+            screenVignette?.ClearImmediate();
 
             if (kanjiStampText != null)
             {
@@ -393,7 +413,7 @@ namespace Game.Combat
                 return new Vector3(0f, 4.0f, 0f);
             }
 
-            return enemy != null ? enemy.transform.position : new Vector3(0f, 8.5f, 0f);
+            return enemy != null ? enemy.transform.position : new Vector3(0f, 7.23f, 0f);
         }
 
         private static Color GetParticleColorForSpell(SpellData spell)

@@ -15,6 +15,7 @@ MonoBehaviour:
   spellId: infaz
   displayName: "\u0130nfaz"
   kanjiSymbol: "\u5927"
+  kanjiIcon: {fileID: -6849316110095572345, guid: 5e8ca50e8661eea4bbb38c9e60f49603, type: 3}
   spellType: 5
   isStarterSpell: 0
   damage: 45
@@ -26,6 +27,12 @@ MonoBehaviour:
   executeHpThreshold: 0.4
   executeBonusDamage: 30
   cooldownSeconds: 7.5
+  vfxFrames:
+  - {fileID: -7639838275502536339, guid: e5f34ae34554d3e4aba2b798c987c3b9, type: 3}
+  - {fileID: 8833905881445792611, guid: d0a4fbcdb87077c40835643dc96a3c96, type: 3}
+  - {fileID: -8396390907759282423, guid: 5f663868e38273542bed359aa7e70017, type: 3}
+  - {fileID: -2974255714722990634, guid: 7f57c7d0512145544834281b9d17bb4e, type: 3}
+  vfxAnchor: 0
   templateStrokes:
   - points:
     - {x: -0.48, y: 0.16}
