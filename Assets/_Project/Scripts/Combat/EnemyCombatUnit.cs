@@ -47,6 +47,7 @@ namespace Game.Combat
         public bool IsEnraged => _isEnraged;
         public float AttackProgress => attackInterval > 0f ? Mathf.Clamp01(_attackTimer / attackInterval) : 0f;
         public bool IsTelegraphing => _isCombatActive && !IsDead && AttackProgress >= telegraphThreshold;
+        public bool IsAttackTimerPaused { get; set; }
 
         public event Action<EnemyData> OnEnemyInitialized;
         public event Action<int, int> OnHealthChanged;
@@ -138,6 +139,12 @@ namespace Game.Combat
 
             UpdatePoison();
             if (IsDead)
+            {
+                ApplyCombinedTransform();
+                return;
+            }
+
+            if (IsAttackTimerPaused)
             {
                 ApplyCombinedTransform();
                 return;
@@ -242,6 +249,7 @@ namespace Game.Combat
             _poisonTickAccumulator = 0f;
             _isEnraged = false;
             _isCombatActive = true;
+            IsAttackTimerPaused = false;
 
             ResetTelegraphTransform();
             ApplyActiveSprite();

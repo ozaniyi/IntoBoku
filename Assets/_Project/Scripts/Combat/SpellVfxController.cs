@@ -53,6 +53,19 @@ namespace Game.Combat
 
         public void PlaySpellVfx(SpellData spell)
         {
+            PlaySpellVfxInternal(spell, forceArenaCenter: false);
+        }
+
+        /// <summary>
+        /// Plays any spell's VFX centered in the upper arena (used by Dojo Practice mode).
+        /// </summary>
+        public void PlaySpellVfxAtArenaCenter(SpellData spell)
+        {
+            PlaySpellVfxInternal(spell, forceArenaCenter: true);
+        }
+
+        private void PlaySpellVfxInternal(SpellData spell, bool forceArenaCenter)
+        {
             if (spell == null || spell.vfxFrames == null || spell.vfxFrames.Length == 0)
             {
                 return;
@@ -71,9 +84,10 @@ namespace Game.Combat
             }
 
             bool isExecute = spell.spellType == SpellType.Execute;
-            float size = ResolveSize(spell.vfxAnchor, isExecute);
+            SpellVfxAnchor effectiveAnchor = forceArenaCenter ? SpellVfxAnchor.Enemy : spell.vfxAnchor;
+            float size = ResolveSize(effectiveAnchor, isExecute);
             float frameDuration = isExecute ? executeFrameDuration : defaultFrameDuration;
-            Vector2 anchoredPos = ResolveAnchorPosition(spell.vfxAnchor);
+            Vector2 anchoredPos = ResolveAnchorPosition(effectiveAnchor);
 
             slot.Rect.anchoredPosition = anchoredPos;
             slot.Rect.sizeDelta = new Vector2(size, size);

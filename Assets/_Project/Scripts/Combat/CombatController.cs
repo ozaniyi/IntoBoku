@@ -41,6 +41,7 @@ namespace Game.Combat
         public EnemyData CurrentEnemyData => _currentEnemyData;
         public int CurrentEnemyIndex => _currentEnemyIndex;
         public bool IsManagedByRun => isManagedByRun;
+        public bool IsPracticeMode => _isPracticeMode;
 
         public event Action<int, int> OnPlayerHealthChanged;
         public event Action<int> OnShieldChanged;
@@ -52,12 +53,15 @@ namespace Game.Combat
         public event Action<EnemyData> OnEncounterStarted;
         public event Action<CombatState> OnCombatEnded;
         public event Action OnCombatRestarted;
+        public event Action OnPracticeEnemyDefeated;
+        public event Action OnPracticePlayerDepleted;
 
         private int _currentPlayerHp;
         private int _shieldCharges;
         private CombatState _state = CombatState.Active;
         private EnemyData _currentEnemyData;
         private int _currentEnemyIndex;
+        private bool _isPracticeMode;
 
         private void Awake()
         {
@@ -145,6 +149,47 @@ namespace Game.Combat
         public void SetRunManagedMode(bool managed)
         {
             isManagedByRun = managed;
+        }
+
+        /// <summary>
+        /// Enables or disables endless Dojo practice mode (prevents Victory/Defeat overlays and run transitions).
+        /// </summary>
+        public void SetPracticeMode(bool enabled)
+        {
+            _isPracticeMode = enabled;
+        }
+
+        /// <summary>
+        /// Restores player HP to full and clears shields during endless Dojo practice without interrupting drawing.
+        /// </summary>
+        public void RestorePlayerFullInPractice()
+        {
+            _currentPlayerHp = maxPlayerHp;
+            _shieldCharges = 0;
+            OnPlayerHealthChanged?.Invoke(_currentPlayerHp, maxPlayerHp);
+            OnShieldChanged?.Invoke(_shieldCharges);
+        }
+
+        /// <summary>
+        /// Respawns the current Dojo practice enemy cleanly with full HP and cleared status effects.
+        /// </summary>
+        public void RespawnEnemyInPractice(bool pauseAttackTimer)
+        {
+            _state = CombatState.Active;
+            if (enemy != null)
+            {
+                if (_currentEnemyData != null)
+                {
+                    enemy.Initialize(_currentEnemyData);
+                }
+                else
+                {
+                    enemy.ResetUnit();
+                }
+
+                enemy.SetCombatActive(true);
+                enemy.IsAttackTimerPaused = pauseAttackTimer;
+            }
         }
 
         /// <summary>
@@ -369,6 +414,13 @@ namespace Game.Combat
 
             if (_currentPlayerHp <= 0)
             {
+                if (_isPracticeMode)
+                {
+                    RestorePlayerFullInPractice();
+                    OnPracticePlayerDepleted?.Invoke();
+                    return;
+                }
+
                 EndCombat(CombatState.Defeat);
             }
         }
@@ -377,6 +429,12 @@ namespace Game.Combat
         {
             if (_state == CombatState.Active)
             {
+                if (_isPracticeMode)
+                {
+                    OnPracticeEnemyDefeated?.Invoke();
+                    return;
+                }
+
                 EndCombat(CombatState.Victory);
             }
         }

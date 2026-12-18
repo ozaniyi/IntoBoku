@@ -14,10 +14,12 @@ namespace Game.UI
         [SerializeField] private GameObject panelRoot;
         [SerializeField] private Text emblemKanjiText;
         [SerializeField] private Button playButton;
+        [SerializeField] private Button dojoButton;
         [SerializeField] private Button codexButton;
         [SerializeField] private Button quitButton;
 
         private Action _onPlayClicked;
+        private Action _onDojoClicked;
         private Action _onCodexClicked;
 
         private void Awake()
@@ -28,6 +30,7 @@ namespace Game.UI
         private void OnEnable()
         {
             if (playButton != null) playButton.onClick.AddListener(HandlePlayClicked);
+            if (dojoButton != null) dojoButton.onClick.AddListener(HandleDojoClicked);
             if (codexButton != null) codexButton.onClick.AddListener(HandleCodexClicked);
             if (quitButton != null) quitButton.onClick.AddListener(HandleQuitClicked);
         }
@@ -35,14 +38,16 @@ namespace Game.UI
         private void OnDisable()
         {
             if (playButton != null) playButton.onClick.RemoveListener(HandlePlayClicked);
+            if (dojoButton != null) dojoButton.onClick.RemoveListener(HandleDojoClicked);
             if (codexButton != null) codexButton.onClick.RemoveListener(HandleCodexClicked);
             if (quitButton != null) quitButton.onClick.RemoveListener(HandleQuitClicked);
         }
 
-        public void Show(Action onPlayClicked, Action onCodexClicked)
+        public void Show(Action onPlayClicked, Action onCodexClicked, Action onDojoClicked = null)
         {
             _onPlayClicked = onPlayClicked;
             _onCodexClicked = onCodexClicked;
+            _onDojoClicked = onDojoClicked;
 
             if (panelRoot != null)
             {
@@ -70,6 +75,12 @@ namespace Game.UI
         {
             ProceduralSfxManager.PlayUiClickGlobal();
             _onPlayClicked?.Invoke();
+        }
+
+        private void HandleDojoClicked()
+        {
+            ProceduralSfxManager.PlayUiClickGlobal();
+            _onDojoClicked?.Invoke();
         }
 
         private void HandleCodexClicked()

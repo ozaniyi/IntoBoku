@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using Game.Audio;
 using Game.Combat;
 using UnityEngine;
 using UnityEngine.UI;
@@ -27,6 +28,8 @@ namespace Game.UI
         [Header("References")]
         [SerializeField] private DrawingPad drawingPad;
         [SerializeField] private SpellCooldownManager cooldownManager;
+        [SerializeField] private KanjiGhostGuide kanjiGhostGuide;
+        [SerializeField] private ProceduralSfxManager sfxManager;
 
         [Header("Slots")]
         [SerializeField] private List<SpellSlotView> slots = new List<SpellSlotView>();
@@ -37,6 +40,16 @@ namespace Game.UI
 
         private readonly Dictionary<SpellData, SpellSlotView> _slotBySpell = new Dictionary<SpellData, SpellSlotView>();
         private Font _kanjiFont;
+        private Action<SpellData> _slotClickOverride;
+
+        /// <summary>
+        /// Allows external modes (e.g., Dojo Practice) to intercept slot clicks cleanly.
+        /// Pass null to restore default KanjiGhostGuide.ToggleGuide behavior.
+        /// </summary>
+        public void SetSlotClickOverride(Action<SpellData> onSlotClicked)
+        {
+            _slotClickOverride = onSlotClicked;
+        }
 
         private void Awake()
         {
@@ -48,6 +61,16 @@ namespace Game.UI
             if (cooldownManager == null)
             {
                 cooldownManager = FindFirstObjectByType<SpellCooldownManager>();
+            }
+
+            if (kanjiGhostGuide == null)
+            {
+                kanjiGhostGuide = FindFirstObjectByType<KanjiGhostGuide>(FindObjectsInactive.Include);
+            }
+
+            if (sfxManager == null)
+            {
+                sfxManager = FindFirstObjectByType<ProceduralSfxManager>();
             }
 
             TryInitializeKanjiFont();
@@ -108,6 +131,8 @@ namespace Game.UI
                 SpellData spell = drawingPad.activeSpells[i];
                 _slotBySpell[spell] = slot;
 
+                ConfigureSlotGuideButton(slot, spell);
+
                 bool useIcon = spell.kanjiIcon != null && slot.kanjiIconImage != null;
                 if (slot.kanjiIconImage != null)
                 {
@@ -164,6 +189,54 @@ namespace Game.UI
                 float remaining = cooldownManager != null ? cooldownManager.GetRemainingCooldown(spell) : 0f;
                 ApplySlotCooldown(slot, remaining, spell.cooldownSeconds);
             }
+        }
+
+        private void ConfigureSlotGuideButton(SpellSlotView slot, SpellData spell)
+        {
+            if (slot == null || slot.backgroundImage == null)
+            {
+                return;
+            }
+
+            slot.backgroundImage.raycastTarget = true;
+            if (slot.kanjiText != null) slot.kanjiText.raycastTarget = false;
+            if (slot.nameText != null) slot.nameText.raycastTarget = false;
+            if (slot.cooldownFillImage != null) slot.cooldownFillImage.raycastTarget = false;
+            if (slot.cooldownText != null) slot.cooldownText.raycastTarget = false;
+
+            Button btn = slot.backgroundImage.GetComponent<Button>();
+            if (btn == null)
+            {
+                btn = slot.backgroundImage.gameObject.AddComponent<Button>();
+            }
+
+            btn.transition = Selectable.Transition.None;
+            btn.onClick.RemoveAllListeners();
+            SpellData capturedSpell = spell;
+            btn.onClick.AddListener(() => HandleSlotClicked(capturedSpell));
+        }
+
+        private void HandleSlotClicked(SpellData spell)
+        {
+            if (spell == null)
+            {
+                return;
+            }
+
+            if (_slotClickOverride != null)
+            {
+                sfxManager?.PlayUiClick();
+                _slotClickOverride.Invoke(spell);
+                return;
+            }
+
+            if (kanjiGhostGuide == null)
+            {
+                kanjiGhostGuide = FindFirstObjectByType<KanjiGhostGuide>(FindObjectsInactive.Include);
+            }
+
+            kanjiGhostGuide?.ToggleGuide(spell);
+            sfxManager?.PlayUiClick();
         }
 
         private void HandleCooldownUpdated(SpellData spell, float remaining, float total)

@@ -262,6 +262,40 @@ namespace Game.Editor
                     hSO.ApplyModifiedPropertiesWithoutUndo();
                     EditorUtility.SetDirty(hudUI);
                 }
+
+                // Preserve KanjiGhostGuide alpha (0.18f) & sprite reference; ensure TMP font is PixelifySans-Regular SDF
+                KanjiGhostGuide ghostGuide = hudGo.GetComponentInChildren<KanjiGhostGuide>(true);
+                if (ghostGuide != null)
+                {
+                    var gSO = new SerializedObject(ghostGuide);
+                    gSO.FindProperty("ghostColor").colorValue = KanjiGhostGuide.DefaultGhostColor;
+                    gSO.FindProperty("hintColor").colorValue = KanjiGhostGuide.DefaultHintColor;
+
+                    Image ghostImg = gSO.FindProperty("ghostImage").objectReferenceValue as Image;
+                    if (ghostImg != null)
+                    {
+                        ghostImg.color = KanjiGhostGuide.DefaultGhostColor;
+                        ghostImg.preserveAspect = true;
+                        ghostImg.raycastTarget = false;
+                        EditorUtility.SetDirty(ghostImg);
+                    }
+
+                    TMPro.TMP_Text hintTmp = gSO.FindProperty("hintLabel").objectReferenceValue as TMPro.TMP_Text;
+                    if (hintTmp != null)
+                    {
+                        var regularTmpFont = AssetDatabase.LoadAssetAtPath<TMPro.TMP_FontAsset>($"{FontsDir}/PixelifySans-Regular SDF.asset");
+                        if (regularTmpFont != null)
+                        {
+                            hintTmp.font = regularTmpFont;
+                        }
+                        hintTmp.color = KanjiGhostGuide.DefaultHintColor;
+                        hintTmp.raycastTarget = false;
+                        EditorUtility.SetDirty(hintTmp);
+                    }
+
+                    gSO.ApplyModifiedPropertiesWithoutUndo();
+                    EditorUtility.SetDirty(ghostGuide);
+                }
             }
 
             // 2. DebugCanvas
@@ -317,14 +351,77 @@ namespace Game.Editor
                     }
                 }
 
-                // MainMenuPanel -> UIFrame_5 Play, UIFrame_2 Codex & Quit
+                // MainMenuPanel -> UIFrame_5 Play, UIFrame_2 Dojo & Codex & Quit
                 Transform mm = run.Find("MainMenuPanel");
                 if (mm != null)
                 {
                     StyleText(mm.Find("TitleText"), boldFont, SumiUiStyle.DeepInk);
                     StyleButton(mm.Find("PlayButton"), frame5, boldFont, SumiUiStyle.ParchmentLight);
+                    StyleButton(mm.Find("DojoButton"), frame2, boldFont, SumiUiStyle.ParchmentLight);
                     StyleButton(mm.Find("CodexButton"), frame2, boldFont, SumiUiStyle.ParchmentLight);
                     StyleButton(mm.Find("QuitButton"), frame2, boldFont, SumiUiStyle.ParchmentLight);
+                }
+
+                // DojoPanel -> Sumi-e TopBar (UIFrame_2 buttons, DeepInk arena feedback)
+                Transform dojo = run.Find("DojoPanel");
+                if (dojo != null)
+                {
+                    Transform topBar = dojo.Find("TopBar");
+                    if (topBar != null)
+                    {
+                        StyleButton(topBar.Find("BackButton"), frame2, boldFont, SumiUiStyle.ParchmentLight);
+                        StyleButton(topBar.Find("ChangeSetupButton"), frame2, boldFont, SumiUiStyle.ParchmentLight);
+                        StyleText(topBar.Find("DojoTitleText"), boldFont, SumiUiStyle.DeepInk);
+                        StyleButton(topBar.Find("GuideToggleButton"), frame2, boldFont, SumiUiStyle.ParchmentLight);
+                    }
+
+                    Transform fb = dojo.Find("FeedbackBanner");
+                    if (fb != null)
+                    {
+                        StyleText(fb.Find("FeedbackText"), boldFont, SumiUiStyle.DeepInk);
+                    }
+                }
+
+                // DojoSetupPanel -> UIFrame_1 card, UIFrame_5 Start/selected, UIFrame_2 Back/unselected
+                Transform dojoSetup = run.Find("DojoSetupPanel");
+                if (dojoSetup != null)
+                {
+                    Transform card = dojoSetup.Find("SetupCard");
+                    if (card != null)
+                    {
+                        SumiUiStyle.ApplySlicedFrame(card.GetComponent<Image>(), frame1, Color.white);
+                        StyleText(card.Find("TitleText"), boldFont, SumiUiStyle.DeepInk);
+                        StyleText(card.Find("EnemyHeaderText"), boldFont, SumiUiStyle.DeepInk);
+                        StyleText(card.Find("ModeHeaderText"), boldFont, SumiUiStyle.DeepInk);
+                        StyleText(card.Find("ModeDescriptionText"), regularFont, SumiUiStyle.DeepInk);
+
+                        Transform modeRow = card.Find("ModeToggleRow");
+                        if (modeRow != null)
+                        {
+                            StyleButton(modeRow.Find("PassiveModeButton"), frame5, boldFont, SumiUiStyle.ParchmentLight);
+                            StyleButton(modeRow.Find("AggressiveModeButton"), frame2, boldFont, SumiUiStyle.ParchmentLight);
+                        }
+
+                        Transform btnRow = card.Find("ActionButtonsRow");
+                        if (btnRow != null)
+                        {
+                            StyleButton(btnRow.Find("StartDojoButton"), frame5, boldFont, SumiUiStyle.ParchmentLight);
+                            StyleButton(btnRow.Find("SetupBackButton"), frame2, boldFont, SumiUiStyle.ParchmentLight);
+                        }
+                    }
+                }
+
+                DojoPracticeController dojoCtrl = runCanvasGo.GetComponent<DojoPracticeController>();
+                if (dojoCtrl != null)
+                {
+                    var dSO = new SerializedObject(dojoCtrl);
+                    dSO.FindProperty("cardFrameSprite").objectReferenceValue = frame3;
+                    dSO.FindProperty("darkButtonSprite").objectReferenceValue = frame2;
+                    dSO.FindProperty("crimsonButtonSprite").objectReferenceValue = frame5;
+                    dSO.FindProperty("boldFont").objectReferenceValue = boldFont;
+                    dSO.FindProperty("regularFont").objectReferenceValue = regularFont;
+                    dSO.ApplyModifiedPropertiesWithoutUndo();
+                    EditorUtility.SetDirty(dojoCtrl);
                 }
 
                 // PauseToggleButton (||) -> UIFrame_2

@@ -163,7 +163,7 @@ namespace Game.UI
 
         public void ShowPadInvalidWarning()
         {
-            SpawnNormalized(new Vector2(0.50f, 0.48f), "GEÇERSİZ", invalidColor, 38, 0.65f, 70f, false);
+            SpawnNormalized(new Vector2(0.50f, 0.48f), "Tekrar dene", invalidColor, 36, 0.65f, 65f, false);
         }
 
         public void ClearAll()

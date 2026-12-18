@@ -42,6 +42,7 @@ namespace Game.Core
         [SerializeField] private MapUI mapUI;
         [SerializeField] private ChestPanelUI chestPanelUI;
         [SerializeField] private RestPanelUI restPanelUI;
+        [SerializeField] private DojoPracticeController dojoPracticeController;
 
         public int MaxHp => maxHp;
         public int CurrentHp => _currentHp;
@@ -133,6 +134,7 @@ namespace Game.Core
             Time.timeScale = 1f;
 
             pauseMenuUI?.SetPauseAvailable(false);
+            dojoPracticeController?.ForceCloseSilent();
             spellCodexUI?.Hide();
             mapUI?.Hide();
             chestPanelUI?.Hide();
@@ -140,8 +142,48 @@ namespace Game.Core
             combatHudUI?.HideResultOverlay();
             SetCombatVisible(false);
 
-            mainMenuUI?.Show(StartNewRun, OpenCodexFromMainMenu);
+            mainMenuUI?.Show(StartNewRun, OpenCodexFromMainMenu, OpenDojoFromMainMenu);
             OnRunStateChanged?.Invoke();
+        }
+
+        public void OpenDojoFromMainMenu()
+        {
+            _isRunActive = false;
+            Time.timeScale = 1f;
+
+            mainMenuUI?.Hide();
+            spellCodexUI?.Hide();
+            mapUI?.Hide();
+            chestPanelUI?.Hide();
+            restPanelUI?.Hide();
+            pauseMenuUI?.ForceCloseWithoutRestoringPad();
+            pauseMenuUI?.SetPauseAvailable(false);
+            combatHudUI?.HideResultOverlay();
+
+            dojoPracticeController?.OpenSetup(allSpells, CollectAvailableEnemies(), ReturnToMainMenu);
+        }
+
+        private List<EnemyData> CollectAvailableEnemies()
+        {
+            List<EnemyData> list = new List<EnemyData>();
+            if (enemyPool.fastEnemy != null && !list.Contains(enemyPool.fastEnemy)) list.Add(enemyPool.fastEnemy);
+            if (enemyPool.armoredEnemy != null && !list.Contains(enemyPool.armoredEnemy)) list.Add(enemyPool.armoredEnemy);
+            if (enemyPool.heavyEnemy != null && !list.Contains(enemyPool.heavyEnemy)) list.Add(enemyPool.heavyEnemy);
+            if (enemyPool.bossEnemy != null && !list.Contains(enemyPool.bossEnemy)) list.Add(enemyPool.bossEnemy);
+
+            if (combatController != null && combatController.testEnemies != null)
+            {
+                for (int i = 0; i < combatController.testEnemies.Count; i++)
+                {
+                    EnemyData e = combatController.testEnemies[i];
+                    if (e != null && !list.Contains(e))
+                    {
+                        list.Add(e);
+                    }
+                }
+            }
+
+            return list;
         }
 
         public void OpenCodexFromMainMenu()
@@ -162,6 +204,7 @@ namespace Game.Core
         {
             _isRunActive = true;
             Time.timeScale = 1f;
+            combatController?.SetPracticeMode(false);
 
             _currentHp = maxHp;
             _currentNodeId = -1;

@@ -31,10 +31,17 @@ namespace Game.Combat
         [Header("Recognition Settings")]
         [SerializeField, Min(0.05f)] private float multiStrokeTimeout = 0.40f;
         [SerializeField, Range(0f, 1f)] private float matchThreshold = PointCloudRecognizer.DefaultMatchThreshold;
+        [SerializeField, Range(0f, 0.25f)] private float minRunnerUpMargin = 0.04f;
+        [SerializeField, Range(0f, 1f)] private float strictMarginBypassThreshold = 0.62f;
         [SerializeField, Range(0f, 0.5f)] private float strokeMismatchPenalty = PointCloudRecognizer.DefaultStrokeMismatchPenalty;
         [SerializeField, Min(0.01f)] private float minPointDistance = 0.125f; // 2 px at PPU 16
         [SerializeField, Min(0f)] private float minGestureLength = 0.5f;      // 8 px at PPU 16
+        [SerializeField, Min(0f)] private float minStrokeLengthPixels = 18f;  // Ignore accidental micro-taps (< 18px at 1080p)
         [SerializeField] private float inkPlaneZ = 0f;
+
+        [Header("Fail Feedback")]
+        [SerializeField, Min(0f)] private float padFailShakeDuration = 0.14f;
+        [SerializeField, Min(0f)] private float padFailShakeAmplitude = 8f;
 
         [Header("Active Spells")]
         public List<SpellData> activeSpells = new List<SpellData>();
@@ -59,6 +66,14 @@ namespace Game.Combat
         private float _accumulatedLength;
         private int _currentStrokeId = -1;
         private Vector3 _lastWorldPoint;
+        private Vector2 _lastScreenPoint;
+        private int _currentStrokeStartIndex;
+        private float _currentStrokeWorldLength;
+        private float _currentStrokeScreenLength;
+
+        private Vector2 _padRestAnchoredPos;
+        private bool _padRestPosCaptured;
+        private float _padShakeTimer;
 
         private void Awake()
         {
@@ -94,6 +109,7 @@ namespace Game.Combat
 
             SetupInputActions();
             RebuildTemplates();
+            CapturePadRestPosition();
         }
 
         private void OnEnable()
@@ -135,6 +151,8 @@ namespace Game.Combat
 
         private void Update()
         {
+            UpdatePadFailShake();
+
             // Dedicated single-finger touch tracking on Android/mobile so palm or 2nd finger never causes stroke jumps.
             if (TryProcessTouchscreenInput())
             {
@@ -359,6 +377,10 @@ namespace Game.Combat
             _accumulatedLength = 0f;
             _currentStrokeId = -1;
             _recordedPoints.Clear();
+            _currentStrokeStartIndex = 0;
+            _currentStrokeWorldLength = 0f;
+            _currentStrokeScreenLength = 0f;
+            RestorePadPosition();
             pixelInkCanvas?.ClearImmediate();
             if (pixelInkCanvas == null)
             {
@@ -400,10 +422,15 @@ namespace Game.Combat
 
         private void BeginStroke(Vector2 screenPosition)
         {
+            RestorePadPosition();
             _isWaitingForNextStroke = false;
             _multiStrokeTimer = 0f;
             _isDrawing = true;
             _currentStrokeId++;
+            _currentStrokeStartIndex = _recordedPoints.Count;
+            _currentStrokeWorldLength = 0f;
+            _currentStrokeScreenLength = 0f;
+            _lastScreenPoint = screenPosition;
 
             Vector3 worldPoint = ScreenToInkWorldPoint(screenPosition);
             _lastWorldPoint = worldPoint;
@@ -426,6 +453,13 @@ namespace Game.Combat
                 pixelInkCanvas.ContinueStroke(screenPosition);
             }
 
+            float screenStep = Vector2.Distance(_lastScreenPoint, screenPosition);
+            if (screenStep > 0.01f)
+            {
+                _currentStrokeScreenLength += screenStep;
+                _lastScreenPoint = screenPosition;
+            }
+
             Vector3 worldPoint = ScreenToInkWorldPoint(screenPosition);
             float distance = Vector2.Distance(_lastWorldPoint, worldPoint);
 
@@ -435,6 +469,7 @@ namespace Game.Combat
             }
 
             _accumulatedLength += distance;
+            _currentStrokeWorldLength += distance;
             _lastWorldPoint = worldPoint;
 
             _recordedPoints.Add(new Point2D(worldPoint.x, worldPoint.y, _currentStrokeId));
@@ -446,11 +481,19 @@ namespace Game.Combat
 
         private void EndStroke(Vector2 screenPosition)
         {
+            float screenStep = Vector2.Distance(_lastScreenPoint, screenPosition);
+            if (screenStep > 0.01f)
+            {
+                _currentStrokeScreenLength += screenStep;
+                _lastScreenPoint = screenPosition;
+            }
+
             Vector3 worldPoint = ScreenToInkWorldPoint(screenPosition);
             float distance = Vector2.Distance(_lastWorldPoint, worldPoint);
             if (distance > 0.02f)
             {
                 _accumulatedLength += distance;
+                _currentStrokeWorldLength += distance;
                 _lastWorldPoint = worldPoint;
                 _recordedPoints.Add(new Point2D(worldPoint.x, worldPoint.y, _currentStrokeId));
                 if (pixelInkCanvas == null)
@@ -469,6 +512,34 @@ namespace Game.Combat
             }
 
             _isDrawing = false;
+
+            // Filter accidental micro-taps (< ~18px at 1080p reference) so stray touches never corrupt a Kanji.
+            float screenScale = Mathf.Max(0.5f, Screen.width / 1080f);
+            float normalizedStrokePx = _currentStrokeScreenLength / screenScale;
+            if (minStrokeLengthPixels > 0f && normalizedStrokePx < minStrokeLengthPixels)
+            {
+                int countToRemove = _recordedPoints.Count - _currentStrokeStartIndex;
+                if (countToRemove > 0)
+                {
+                    _recordedPoints.RemoveRange(_currentStrokeStartIndex, countToRemove);
+                }
+
+                _accumulatedLength = Mathf.Max(0f, _accumulatedLength - _currentStrokeWorldLength);
+                _currentStrokeId = Mathf.Max(-1, _currentStrokeId - 1);
+
+                if (_recordedPoints.Count == 0)
+                {
+                    _isWaitingForNextStroke = false;
+                    _multiStrokeTimer = 0f;
+                    pixelInkCanvas?.ClearImmediate();
+                    if (pixelInkCanvas == null)
+                    {
+                        inkTrail?.ClearAll();
+                    }
+                    return;
+                }
+            }
+
             _isWaitingForNextStroke = true;
             _multiStrokeTimer = multiStrokeTimeout;
         }
@@ -486,6 +557,8 @@ namespace Game.Combat
 
                 RecognitionResult[] allScores = _recognizer.ScoreAll(_recordedPoints, _compiledTemplates);
                 RecognitionResult result = RecognitionResult.None;
+                float runnerUpScore = 0f;
+                bool hasRunnerUp = false;
 
                 if (allScores.Length > 0)
                 {
@@ -522,11 +595,31 @@ namespace Game.Combat
 
                         if (i == 0 || entry.Score > result.Score)
                         {
+                            if (i > 0)
+                            {
+                                runnerUpScore = result.Score;
+                                hasRunnerUp = true;
+                            }
                             result = entry;
+                        }
+                        else if (!hasRunnerUp || entry.Score > runnerUpScore)
+                        {
+                            runnerUpScore = entry.Score;
+                            hasRunnerUp = true;
                         }
                     }
 
                     Debug.Log(sb.ToString());
+                }
+
+                // Preserve separation from the runner-up spell in the forgiving score zone so spells don't get confused.
+                bool isAmbiguous = result.IsMatch &&
+                                   hasRunnerUp &&
+                                   result.Score < strictMarginBypassThreshold &&
+                                   (result.Score - runnerUpScore) < minRunnerUpMargin;
+                if (isAmbiguous)
+                {
+                    result = new RecognitionResult(result.TemplateName, result.Score, false);
                 }
 
                 string formattedScore = result.Score.ToString("0.00", CultureInfo.InvariantCulture);
@@ -541,8 +634,10 @@ namespace Game.Combat
                 else
                 {
                     string bestName = ResolveDisplayName(result.TemplateName);
-                    Debug.Log($"[DrawingPad] FAIL: Best={bestName} (Score: {formattedScore})");
+                    string reason = isAmbiguous ? " [Ambiguous]" : string.Empty;
+                    Debug.Log($"[DrawingPad] FAIL: Best={bestName} (Score: {formattedScore}){reason}");
                     pixelInkCanvas?.PlayFailFade();
+                    TriggerPadFailShake();
                     OnSpellFailed?.Invoke(result);
                 }
             }
@@ -574,6 +669,55 @@ namespace Game.Combat
                     return new Color(0.878f, 0.310f, 0.243f, 1f); // #E04F3E crimson
                 default:
                     return new Color(0.831f, 0.635f, 0.298f, 1f); // #D4A24C gold
+            }
+        }
+
+        private void CapturePadRestPosition()
+        {
+            if (!_padRestPosCaptured && drawingArea != null)
+            {
+                _padRestAnchoredPos = drawingArea.anchoredPosition;
+                _padRestPosCaptured = true;
+            }
+        }
+
+        private void TriggerPadFailShake()
+        {
+            if (drawingArea == null || padFailShakeDuration <= 0f || padFailShakeAmplitude <= 0f)
+            {
+                return;
+            }
+
+            CapturePadRestPosition();
+            _padShakeTimer = padFailShakeDuration;
+        }
+
+        private void UpdatePadFailShake()
+        {
+            if (_padShakeTimer <= 0f || drawingArea == null || !_padRestPosCaptured)
+            {
+                return;
+            }
+
+            _padShakeTimer -= Time.unscaledDeltaTime;
+            if (_padShakeTimer <= 0f)
+            {
+                RestorePadPosition();
+                return;
+            }
+
+            float progress = 1f - Mathf.Clamp01(_padShakeTimer / Mathf.Max(0.01f, padFailShakeDuration));
+            float damping = 1f - progress;
+            float offsetX = Mathf.Sin(progress * Mathf.PI * 4f) * padFailShakeAmplitude * damping;
+            drawingArea.anchoredPosition = _padRestAnchoredPos + new Vector2(offsetX, 0f);
+        }
+
+        private void RestorePadPosition()
+        {
+            _padShakeTimer = 0f;
+            if (drawingArea != null && _padRestPosCaptured)
+            {
+                drawingArea.anchoredPosition = _padRestAnchoredPos;
             }
         }
 
