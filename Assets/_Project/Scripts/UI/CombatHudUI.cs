@@ -1,6 +1,9 @@
 using System;
+using System.Collections.Generic;
 using Game.Audio;
 using Game.Combat;
+using Game.Relics;
+using Game.Run;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -34,19 +37,35 @@ namespace Game.UI
         [SerializeField] private Image enemyHpFill;
         [SerializeField] private Text enemyHpText;
         [SerializeField] private Image enemyAttackFill;
+        [SerializeField] private Text enemyIntentText;
+
+        [Header("Flow Combo Badge")]
+        [SerializeField] private GameObject flowComboBadgeRoot;
+        [SerializeField] private Image flowComboBadgeImage;
+        [SerializeField] private Text flowComboBadgeText;
+        [SerializeField] private Sprite comboDarkFrameSprite;    // UIFrame_2
+        [SerializeField] private Sprite comboCrimsonFrameSprite; // UIFrame_5
 
         [Header("Test Controls")]
         [SerializeField] private Button nextEnemyButton;
 
         [Header("Result Panel")]
         [SerializeField] private GameObject resultPanel;
+        [SerializeField] private RectTransform resultCardRect;
         [SerializeField] private Text resultTitleText;
         [SerializeField] private Button restartButton;
         [SerializeField] private Text restartButtonLabel;
+        [SerializeField] private Button mainMenuReturnButton;
+        [SerializeField] private GameObject runStatsBox;
+        [SerializeField] private Text runStatsText;
+        [SerializeField] private Transform runStatsRelicsRow;
         [SerializeField] private Color victoryTextColor = new Color(0.15f, 0.48f, 0.19f, 1f);
         [SerializeField] private Color defeatTextColor = new Color(0.68f, 0.14f, 0.14f, 1f);
 
         private Action _customResultAction;
+        private Action _customMainMenuAction;
+        private float _comboPunchTimer;
+        private const float ComboPunchDuration = 0.22f;
 
         private void Awake()
         {
@@ -75,7 +94,35 @@ namespace Game.UI
                 resultPanel.SetActive(false);
             }
 
+            if (flowComboBadgeRoot != null)
+            {
+                flowComboBadgeRoot.SetActive(false);
+            }
+
             RefreshTestControlsVisibility();
+        }
+
+        private void Update()
+        {
+            if (_comboPunchTimer > 0f && flowComboBadgeRoot != null)
+            {
+                _comboPunchTimer -= Time.unscaledDeltaTime;
+                RectTransform rt = flowComboBadgeRoot.transform as RectTransform;
+                if (rt != null)
+                {
+                    if (_comboPunchTimer <= 0f)
+                    {
+                        _comboPunchTimer = 0f;
+                        rt.localScale = Vector3.one;
+                    }
+                    else
+                    {
+                        float p = 1f - Mathf.Clamp01(_comboPunchTimer / ComboPunchDuration);
+                        float scale = 1f + 0.24f * Mathf.Sin(p * Mathf.PI);
+                        rt.localScale = new Vector3(scale, scale, 1f);
+                    }
+                }
+            }
         }
 
         private void OnEnable()
@@ -84,6 +131,8 @@ namespace Game.UI
             {
                 combatController.OnPlayerHealthChanged += HandlePlayerHealthChanged;
                 combatController.OnShieldChanged += HandleShieldChanged;
+                combatController.OnShieldDetailedChanged += HandleShieldDetailedChanged;
+                combatController.OnComboChanged += HandleComboChanged;
                 combatController.OnCombatEnded += HandleCombatEnded;
                 combatController.OnCombatRestarted += HandleCombatRestarted;
             }
@@ -92,13 +141,21 @@ namespace Game.UI
             {
                 enemy.OnEnemyInitialized += HandleEnemyInitialized;
                 enemy.OnHealthChanged += HandleEnemyHealthChanged;
+                enemy.OnShieldChanged += HandleEnemyShieldChanged;
                 enemy.OnAttackProgressChanged += HandleEnemyAttackProgressChanged;
                 enemy.OnEnrageStateChanged += HandleEnemyEnrageChanged;
+                enemy.OnSecondPhaseEntered += HandleEnemySecondPhaseEntered;
+                enemy.OnIntentChanged += RefreshEnemyIntentLabel;
             }
 
             if (restartButton != null)
             {
                 restartButton.onClick.AddListener(HandleRestartClicked);
+            }
+
+            if (mainMenuReturnButton != null)
+            {
+                mainMenuReturnButton.onClick.AddListener(HandleMainMenuReturnClicked);
             }
 
             if (nextEnemyButton != null)
@@ -113,6 +170,8 @@ namespace Game.UI
             {
                 combatController.OnPlayerHealthChanged -= HandlePlayerHealthChanged;
                 combatController.OnShieldChanged -= HandleShieldChanged;
+                combatController.OnShieldDetailedChanged -= HandleShieldDetailedChanged;
+                combatController.OnComboChanged -= HandleComboChanged;
                 combatController.OnCombatEnded -= HandleCombatEnded;
                 combatController.OnCombatRestarted -= HandleCombatRestarted;
             }
@@ -121,13 +180,21 @@ namespace Game.UI
             {
                 enemy.OnEnemyInitialized -= HandleEnemyInitialized;
                 enemy.OnHealthChanged -= HandleEnemyHealthChanged;
+                enemy.OnShieldChanged -= HandleEnemyShieldChanged;
                 enemy.OnAttackProgressChanged -= HandleEnemyAttackProgressChanged;
                 enemy.OnEnrageStateChanged -= HandleEnemyEnrageChanged;
+                enemy.OnSecondPhaseEntered -= HandleEnemySecondPhaseEntered;
+                enemy.OnIntentChanged -= RefreshEnemyIntentLabel;
             }
 
             if (restartButton != null)
             {
                 restartButton.onClick.RemoveListener(HandleRestartClicked);
+            }
+
+            if (mainMenuReturnButton != null)
+            {
+                mainMenuReturnButton.onClick.RemoveListener(HandleMainMenuReturnClicked);
             }
 
             if (nextEnemyButton != null)
@@ -143,7 +210,8 @@ namespace Game.UI
             if (combatController != null)
             {
                 HandlePlayerHealthChanged(combatController.CurrentPlayerHp, combatController.MaxPlayerHp);
-                HandleShieldChanged(combatController.ShieldCharges);
+                HandleShieldDetailedChanged(combatController.ShieldCharges, combatController.BonusShieldPoints);
+                HandleComboChanged(combatController.CurrentCombo, CombatController.GetComboBonusMultiplier(combatController.CurrentCombo));
             }
 
             if (enemy != null)
@@ -151,6 +219,7 @@ namespace Game.UI
                 RefreshEnemyInfoLabel();
                 HandleEnemyHealthChanged(enemy.CurrentHp, enemy.MaxHp);
                 HandleEnemyAttackProgressChanged(enemy.AttackProgress);
+                RefreshEnemyIntentLabel();
             }
         }
 
@@ -171,6 +240,9 @@ namespace Game.UI
         public void ShowCustomResultOverlay(string title, bool isPositive, string buttonText, Action onAction)
         {
             _customResultAction = onAction;
+            _customMainMenuAction = null;
+
+            ApplyResultCardMode(showRunSummary: false);
 
             if (resultPanel != null)
             {
@@ -189,23 +261,244 @@ namespace Game.UI
             }
         }
 
+        /// <summary>
+        /// Displays the full Run End Victory / Defeat overlay with the Sumi-e Run Summary scorecard,
+        /// collected Relic 36x36 icons, Replay button, and Main Menu button.
+        /// </summary>
+        public void ShowRunEndSummaryOverlay(
+            string title,
+            bool isVictory,
+            RunSummaryData summary,
+            IReadOnlyList<RelicData> ownedRelics,
+            string replayButtonText,
+            Action onReplay,
+            Action onMainMenu)
+        {
+            _customResultAction = onReplay;
+            _customMainMenuAction = onMainMenu;
+
+            ApplyResultCardMode(showRunSummary: true);
+
+            if (resultPanel != null)
+            {
+                resultPanel.SetActive(true);
+            }
+
+            if (resultTitleText != null)
+            {
+                resultTitleText.text = title;
+                resultTitleText.color = isVictory ? victoryTextColor : defeatTextColor;
+            }
+
+            if (restartButtonLabel != null && !string.IsNullOrEmpty(replayButtonText))
+            {
+                restartButtonLabel.text = replayButtonText;
+            }
+
+            if (runStatsText != null)
+            {
+                string durationStr = RunStatsTracker.FormatDuration(summary.DurationSeconds);
+                string newComboTag = summary.IsNewBestCombo ? "  <color=#D4A359>YENİ REKOR!</color>" : string.Empty;
+                string newFloorTag = summary.IsNewBestFloor ? " <color=#D4A359>(YENİ!)</color>" : string.Empty;
+                string difficultyLine = summary.AscensionLevel > 0
+                    ? $"Zorluk: <color=#B3261E>{RunStatsTracker.GetAscensionName(summary.AscensionLevel)}</color>\n"
+                    : string.Empty;
+                string bonusLine = summary.AttackDamageBonus > 0
+                    ? $"\nMürekkep Bileme: +{summary.AttackDamageBonus} Hasar"
+                    : string.Empty;
+                string unlockLine = summary.NewlyUnlockedAscension > 0
+                    ? $"\n<color=#D4A359>YENİ ZORLUK AÇILDI: LANET {RunStatsTracker.GetAscensionRoman(summary.NewlyUnlockedAscension)}!</color>"
+                    : string.Empty;
+
+                runStatsText.supportRichText = true;
+                runStatsText.text =
+                    difficultyLine +
+                    $"Süre: {durationStr}\n" +
+                    $"Çizilen Mühür: {summary.TotalSpellsCast} ({summary.PerfectDrawCount} Mükemmel)\n" +
+                    $"Ort. Doğruluk: %{summary.AverageAccuracyPercent}\n" +
+                    $"En Yüksek Akış: x{summary.MaxFlowCombo}{newComboTag}\n" +
+                    $"İlerleme: {summary.EnemiesDefeated} Düşman • Kat {summary.ReachedFloor}{newFloorTag}" +
+                    bonusLine +
+                    unlockLine;
+            }
+
+            PopulateSummaryRelicIcons(ownedRelics);
+        }
+
         public void HideResultOverlay()
         {
             _customResultAction = null;
+            _customMainMenuAction = null;
             if (resultPanel != null)
             {
                 resultPanel.SetActive(false);
             }
         }
 
+        private void ApplyResultCardMode(bool showRunSummary)
+        {
+            if (runStatsBox != null) runStatsBox.SetActive(showRunSummary);
+            if (mainMenuReturnButton != null) mainMenuReturnButton.gameObject.SetActive(showRunSummary);
+
+            if (resultCardRect != null)
+            {
+                if (showRunSummary)
+                {
+                    resultCardRect.anchorMin = new Vector2(0.06f, 0.14f);
+                    resultCardRect.anchorMax = new Vector2(0.94f, 0.86f);
+                }
+                else
+                {
+                    resultCardRect.anchorMin = new Vector2(0.14f, 0.38f);
+                    resultCardRect.anchorMax = new Vector2(0.86f, 0.62f);
+                }
+                resultCardRect.offsetMin = Vector2.zero;
+                resultCardRect.offsetMax = Vector2.zero;
+            }
+
+            if (resultTitleText != null)
+            {
+                RectTransform tRt = resultTitleText.rectTransform;
+                if (showRunSummary)
+                {
+                    tRt.anchorMin = new Vector2(0.08f, 0.855f);
+                    tRt.anchorMax = new Vector2(0.92f, 0.945f);
+                }
+                else
+                {
+                    tRt.anchorMin = new Vector2(0.08f, 0.480f);
+                    tRt.anchorMax = new Vector2(0.92f, 0.880f);
+                }
+                tRt.offsetMin = Vector2.zero;
+                tRt.offsetMax = Vector2.zero;
+            }
+
+            if (restartButton != null)
+            {
+                RectTransform rRt = restartButton.GetComponent<RectTransform>();
+                if (showRunSummary)
+                {
+                    rRt.anchorMin = new Vector2(0.52f, 0.06f);
+                    rRt.anchorMax = new Vector2(0.93f, 0.175f);
+                }
+                else
+                {
+                    rRt.anchorMin = new Vector2(0.18f, 0.14f);
+                    rRt.anchorMax = new Vector2(0.82f, 0.42f);
+                }
+                rRt.offsetMin = Vector2.zero;
+                rRt.offsetMax = Vector2.zero;
+            }
+        }
+
+        private void PopulateSummaryRelicIcons(IReadOnlyList<RelicData> ownedRelics)
+        {
+            if (runStatsRelicsRow == null)
+            {
+                return;
+            }
+
+            for (int i = runStatsRelicsRow.childCount - 1; i >= 0; i--)
+            {
+                Destroy(runStatsRelicsRow.GetChild(i).gameObject);
+            }
+
+            bool hasRelics = ownedRelics != null && ownedRelics.Count > 0;
+            runStatsRelicsRow.gameObject.SetActive(hasRelics);
+            if (!hasRelics)
+            {
+                return;
+            }
+
+            for (int i = 0; i < ownedRelics.Count; i++)
+            {
+                RelicData relic = ownedRelics[i];
+                if (relic == null || relic.icon == null)
+                {
+                    continue;
+                }
+
+                GameObject iconGo = new GameObject($"SummaryRelic_{i}", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(LayoutElement));
+                iconGo.transform.SetParent(runStatsRelicsRow, false);
+
+                LayoutElement le = iconGo.GetComponent<LayoutElement>();
+                le.minWidth = 36f;
+                le.minHeight = 36f;
+                le.preferredWidth = 36f;
+                le.preferredHeight = 36f;
+
+                RectTransform rt = iconGo.GetComponent<RectTransform>();
+                rt.sizeDelta = new Vector2(36f, 36f);
+
+                Image img = iconGo.GetComponent<Image>();
+                img.sprite = relic.icon;
+                img.preserveAspect = true;
+                img.raycastTarget = false;
+                img.color = Color.white;
+            }
+        }
+
         private void HandleEnemyInitialized(EnemyData data)
         {
             RefreshEnemyInfoLabel();
+            RefreshEnemyIntentLabel();
         }
 
         private void HandleEnemyEnrageChanged(bool enraged)
         {
             RefreshEnemyInfoLabel();
+        }
+
+        private void HandleEnemySecondPhaseEntered(string announcement)
+        {
+            RefreshEnemyInfoLabel();
+            RefreshEnemyIntentLabel();
+        }
+
+        private void HandleEnemyShieldChanged(int shieldAmount)
+        {
+            if (enemy != null)
+            {
+                HandleEnemyHealthChanged(enemy.CurrentHp, enemy.MaxHp);
+            }
+        }
+
+        private void RefreshEnemyIntentLabel()
+        {
+            if (enemyIntentText == null)
+            {
+                if (enemyAttackFill != null && enemyAttackFill.transform.parent != null)
+                {
+                    Transform valTr = enemyAttackFill.transform.parent.Find("ValueText");
+                    if (valTr != null) enemyIntentText = valTr.GetComponent<Text>();
+                }
+            }
+
+            if (enemyIntentText == null || enemy == null)
+            {
+                return;
+            }
+
+            if (enemy.IsNextActionRitual)
+            {
+                enemyIntentText.text = "Ritüel (Kalkan + Şifa)";
+            }
+            else if (enemy.IsNextActionIronShield)
+            {
+                enemyIntentText.text = $"Demir Kalkan: +{enemy.CurrentEffectiveIronShieldAmount}";
+            }
+            else if (enemy.IsNextActionHeavyStrike)
+            {
+                enemyIntentText.text = $"Ağır Darbe: {enemy.CurrentEffectiveAttackDamage}";
+            }
+            else if (enemy.IsNextActionMultiHit)
+            {
+                enemyIntentText.text = $"Çift Hançer: {enemy.CurrentMultiHitCount}x{enemy.CurrentEffectiveMultiHitDamage}";
+            }
+            else
+            {
+                enemyIntentText.text = $"Saldırı: {enemy.CurrentEffectiveAttackDamage}";
+            }
         }
 
         private void RefreshEnemyInfoLabel()
@@ -215,19 +508,30 @@ namespace Game.UI
                 return;
             }
 
-            string label = enemy.EnemyName;
+            enemyInfoText.supportRichText = true;
+            string prefix = enemy.IsElite ? "<color=#B3261E>[ELİT]</color> " : string.Empty;
+            string label = prefix + enemy.EnemyName;
             if (enemy.FlatArmor > 0)
             {
                 label += $" [Zırh: {enemy.FlatArmor}]";
             }
 
-            if (enemy.IsEnraged)
+            if (enemy.IsPhaseTwoActive)
+            {
+                label += " [FAZ II]";
+            }
+            else if (enemy.IsEnraged)
             {
                 label += " [ÖFKELİ!]";
             }
 
+            if (combatController != null && !combatController.IsPracticeMode && combatController.ActiveAscensionLevel > 0)
+            {
+                label += $" <color=#B3261E>[L{combatController.ActiveAscensionLevel}]</color>";
+            }
+
             enemyInfoText.text = label;
-            enemyInfoText.color = enemy.IsEnraged ? enemyInfoEnragedColor : enemyInfoNormalColor;
+            enemyInfoText.color = (enemy.IsEnraged || enemy.IsPhaseTwoActive) ? enemyInfoEnragedColor : enemyInfoNormalColor;
         }
 
         private void HandlePlayerHealthChanged(int current, int max)
@@ -245,11 +549,29 @@ namespace Game.UI
 
         private void HandleShieldChanged(int shieldCharges)
         {
-            bool active = shieldCharges > 0;
+            int bonus = combatController != null ? combatController.BonusShieldPoints : 0;
+            HandleShieldDetailedChanged(shieldCharges, bonus);
+        }
+
+        private void HandleShieldDetailedChanged(int shieldCharges, int bonusShieldPoints)
+        {
+            bool active = shieldCharges > 0 || bonusShieldPoints > 0;
 
             if (shieldCountText != null)
             {
-                shieldCountText.text = $"Kalkan: {shieldCharges}";
+                if (shieldCharges > 0 && bonusShieldPoints > 0)
+                {
+                    shieldCountText.text = $"Kalkan: {shieldCharges} (+{bonusShieldPoints})";
+                }
+                else if (bonusShieldPoints > 0)
+                {
+                    shieldCountText.text = $"Kalkan: +{bonusShieldPoints}";
+                }
+                else
+                {
+                    shieldCountText.text = $"Kalkan: {shieldCharges}";
+                }
+
                 shieldCountText.color = active ? shieldTextActiveColor : shieldTextInactiveColor;
             }
 
@@ -263,6 +585,57 @@ namespace Game.UI
             }
         }
 
+        private void HandleComboChanged(int combo, float bonusMultiplier)
+        {
+            if (flowComboBadgeRoot == null)
+            {
+                return;
+            }
+
+            if (combo < 2)
+            {
+                _comboPunchTimer = 0f;
+                flowComboBadgeRoot.transform.localScale = Vector3.one;
+                flowComboBadgeRoot.SetActive(false);
+                return;
+            }
+
+            flowComboBadgeRoot.SetActive(true);
+            _comboPunchTimer = ComboPunchDuration;
+
+            int bonusPct = Mathf.RoundToInt(bonusMultiplier * 100f);
+            if (flowComboBadgeText != null)
+            {
+                flowComboBadgeText.text = bonusPct > 0
+                    ? $"Akış x{combo} (+%{bonusPct})"
+                    : $"Akış x{combo}";
+
+                if (combo >= 8)
+                {
+                    flowComboBadgeText.color = new Color(0.957f, 0.875f, 0.620f, 1f); // warm crimson-gold on crimson seal
+                }
+                else if (combo >= 3)
+                {
+                    flowComboBadgeText.color = new Color(0.831f, 0.639f, 0.349f, 1f); // #D4A359 gold
+                }
+                else
+                {
+                    flowComboBadgeText.color = new Color(0.937f, 0.902f, 0.835f, 1f); // #EFE6D5 parchment
+                }
+            }
+
+            if (flowComboBadgeImage != null)
+            {
+                Sprite targetFrame = combo >= 8 && comboCrimsonFrameSprite != null
+                    ? comboCrimsonFrameSprite
+                    : comboDarkFrameSprite;
+                if (targetFrame != null)
+                {
+                    SumiUiStyle.ApplySlicedFrame(flowComboBadgeImage, targetFrame, Color.white);
+                }
+            }
+        }
+
         private void HandleEnemyHealthChanged(int current, int max)
         {
             if (enemyHpFill != null)
@@ -272,7 +645,11 @@ namespace Game.UI
 
             if (enemyHpText != null)
             {
-                enemyHpText.text = $"{current} / {max}";
+                enemyHpText.supportRichText = true;
+                int shield = enemy != null ? enemy.CurrentShield : 0;
+                enemyHpText.text = shield > 0
+                    ? $"{current} / {max}  <color=#D4A359>Kalkan: {shield}</color>"
+                    : $"{current} / {max}";
             }
         }
 
@@ -331,11 +708,22 @@ namespace Game.UI
             {
                 Action action = _customResultAction;
                 _customResultAction = null;
+                _customMainMenuAction = null;
                 action.Invoke();
                 return;
             }
 
             combatController?.RestartCombat();
+        }
+
+        private void HandleMainMenuReturnClicked()
+        {
+            ProceduralSfxManager.PlayUiClickGlobal();
+            Action action = _customMainMenuAction;
+            _customResultAction = null;
+            _customMainMenuAction = null;
+            HideResultOverlay();
+            action?.Invoke();
         }
 
         private void HandleNextEnemyClicked()

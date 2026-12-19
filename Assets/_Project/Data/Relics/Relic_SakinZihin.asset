@@ -1,0 +1,19 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ff13310669b4a4246953d8a7e7803bf7, type: 3}
+  m_Name: Relic_SakinZihin
+  m_EditorClassIdentifier: Assembly-CSharp::Game.Relics.RelicData
+  id: 9
+  displayName: Sakin Zihin
+  description: "Sava\u015F ba\u015F\u0131na 1 kez hatal\u0131 \xE7izimde Ak\u0131\u015F
+    (Kombo) sayac\u0131n s\u0131f\u0131rlanmaz."
+  icon: {fileID: 21300000, guid: 1999312c6e05ba34aa392d07f1bac69e, type: 3}

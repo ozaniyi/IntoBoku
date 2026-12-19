@@ -35,11 +35,72 @@ namespace Game.Combat
         [Min(1f)]
         public float enrageSpeedMultiplier = 1.3f;
 
+        [Header("Ritual Cycle (e.g., Gölge Rahip)")]
+        public bool hasRitualCycle = false;
+
+        [Min(2)]
+        public int ritualEveryNActions = 2;
+
+        [Min(0)]
+        public int ritualShieldAmount = 14;
+
+        [Min(0)]
+        public int ritualHealAmount = 10;
+
+        [Header("Multi-Hit Cycle (e.g., Gölge Shinobi)")]
+        public bool hasMultiHitCycle = false;
+
+        [Min(2)]
+        public int multiHitEveryNActions = 2;
+
+        [Min(2)]
+        public int multiHitCount = 2;
+
+        [Min(1)]
+        public int multiHitDamagePerHit = 7;
+
+        [Min(0.05f)]
+        public float multiHitInterval = 0.22f;
+
+        [Header("Iron Shield Cycle (e.g., Demir Keşiş)")]
+        public bool hasIronShieldCycle = false;
+
+        [Min(2)]
+        public int ironShieldEveryNActions = 2;
+
+        [Min(1)]
+        public int ironShieldAmount = 16;
+
+        [Min(1)]
+        public int ironShieldFollowupHeavyDamage = 17;
+
+        [Header("Second Phase (Boss)")]
+        public bool hasSecondPhase = false;
+
+        [Range(0f, 1f)]
+        public float secondPhaseHpThreshold = 0.5f;
+
+        [Min(0)]
+        public int secondPhaseShieldBonus = 20;
+
+        [Min(1f)]
+        public float secondPhaseSpeedMultiplier = 1.2f;
+
+        [Min(1f)]
+        public float secondPhaseDamageMultiplier = 1.2f;
+
+        public string secondPhaseAnnouncement = "FAZ II: KIZIL ÖFKE";
+
         [Header("Pixel Art Visuals (Optional — overrides placeholder when idleFrames is set)")]
         public Sprite[] idleFrames;
 
         [Min(0.1f)]
         public float idleFrameRate = 4f;
+
+        public Sprite[] attackFrames;
+
+        [Min(0.02f)]
+        public float attackFrameDuration = 0.13f;
 
         public Sprite attackSprite;
         public Sprite hurtSprite;
@@ -64,6 +125,27 @@ namespace Game.Combat
                 for (int i = 0; i < idleFrames.Length; i++)
                 {
                     if (idleFrames[i] != null)
+                    {
+                        return true;
+                    }
+                }
+
+                return false;
+            }
+        }
+
+        public bool HasAttackFrames
+        {
+            get
+            {
+                if (attackFrames == null || attackFrames.Length == 0)
+                {
+                    return false;
+                }
+
+                for (int i = 0; i < attackFrames.Length; i++)
+                {
+                    if (attackFrames[i] != null)
                     {
                         return true;
                     }

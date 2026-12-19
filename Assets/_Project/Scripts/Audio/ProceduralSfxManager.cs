@@ -80,6 +80,7 @@ namespace Game.Audio
             masterVolume = Mathf.Clamp01(volume);
             PlayerPrefs.SetFloat(VolumePrefKey, masterVolume);
             PlayerPrefs.Save();
+            AudioManager.Instance?.SetMasterVolume(masterVolume);
         }
 
         private void OnDestroy()
@@ -92,6 +93,12 @@ namespace Game.Audio
 
         public static void PlayUiClickGlobal()
         {
+            if (AudioManager.Instance != null)
+            {
+                AudioManager.Instance.PlayUiClick();
+                return;
+            }
+
             if (Instance != null)
             {
                 Instance.PlayUiClick();
@@ -100,6 +107,11 @@ namespace Game.Audio
 
         public void PlaySpellCast(SpellType type)
         {
+            if (AudioManager.Instance != null)
+            {
+                AudioManager.Instance.PlaySpellByType(type);
+                return;
+            }
             switch (type)
             {
                 case SpellType.Attack:
@@ -125,11 +137,23 @@ namespace Game.Audio
 
         public void PlaySpellFail()
         {
+            if (AudioManager.Instance != null)
+            {
+                AudioManager.Instance.PlayDrawFail();
+                return;
+            }
+
             PlayClip(overrideSpellFailClip, _procFail, 0.70f);
         }
 
         public void PlayEnemyHit(bool wasArmored)
         {
+            if (AudioManager.Instance != null)
+            {
+                AudioManager.Instance.PlayEnemyHit();
+                return;
+            }
+
             if (wasArmored)
             {
                 PlayClip(overrideEnemyArmoredHitClip, _procArmoredHit, 0.78f);
@@ -142,26 +166,56 @@ namespace Game.Audio
 
         public void PlayShieldBlock()
         {
+            if (AudioManager.Instance != null)
+            {
+                AudioManager.Instance.PlayShieldBlock();
+                return;
+            }
+
             PlayClip(overrideShieldBlockClip, _procBlock, 0.85f);
         }
 
         public void PlayPlayerHurt()
         {
+            if (AudioManager.Instance != null)
+            {
+                AudioManager.Instance.PlayPlayerHurt();
+                return;
+            }
+
             PlayClip(overridePlayerHurtClip, _procPlayerHurt, 0.85f);
         }
 
         public void PlayUiClick()
         {
+            if (AudioManager.Instance != null)
+            {
+                AudioManager.Instance.PlayUiClick();
+                return;
+            }
+
             PlayClip(overrideUiClickClip, _procUiClick, 0.55f);
         }
 
         public void PlayVictory()
         {
+            if (AudioManager.Instance != null)
+            {
+                AudioManager.Instance.PlayVictory();
+                return;
+            }
+
             PlayClip(overrideVictoryClip, _procVictory, 0.82f);
         }
 
         public void PlayDefeat()
         {
+            if (AudioManager.Instance != null)
+            {
+                AudioManager.Instance.PlayDefeat();
+                return;
+            }
+
             PlayClip(overrideDefeatClip, _procDefeat, 0.82f);
         }
 

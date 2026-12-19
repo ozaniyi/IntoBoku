@@ -222,6 +222,7 @@ namespace Game.UI
             }
 
             sfxManager?.SetMasterVolume(value);
+            AudioManager.Instance?.SetMasterVolume(value);
             UpdateVolumeLabel(value);
         }
 
@@ -232,7 +233,9 @@ namespace Game.UI
                 sfxManager = ProceduralSfxManager.Instance;
             }
 
-            float vol = sfxManager != null ? sfxManager.MasterVolume : 0.65f;
+            float vol = AudioManager.Instance != null
+                ? AudioManager.Instance.MasterVolume
+                : (sfxManager != null ? sfxManager.MasterVolume : 0.65f);
             if (sfxVolumeSlider != null)
             {
                 sfxVolumeSlider.SetValueWithoutNotify(vol);

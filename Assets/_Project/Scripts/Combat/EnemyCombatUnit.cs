@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using UnityEngine;
 
 namespace Game.Combat
@@ -22,6 +23,7 @@ namespace Game.Combat
         [SerializeField] private Color baseColor = new Color(0.42f, 0.11f, 0.11f, 1f);
         [SerializeField] private Color poisonTintColor = new Color(0.28f, 0.48f, 0.22f, 1f);
         [SerializeField] private Color enrageTintColor = new Color(0.58f, 0.04f, 0.12f, 1f);
+        [SerializeField] private Color phaseTwoTintColor = new Color(0.702f, 0.149f, 0.118f, 1f); // #B3261E
         [SerializeField] private Color telegraphTintColor = new Color(0.95f, 0.22f, 0.18f, 1f);
         [SerializeField] private Color hitFlashColor = new Color(0.988f, 0.973f, 0.918f, 1f); // #FCF8EA
         [SerializeField, Min(0.01f)] private float hitFlashDuration = 0.08f;
@@ -38,34 +40,102 @@ namespace Game.Combat
             : "Düşman";
         public int MaxHp => maxHp;
         public int CurrentHp => _currentHp;
+        public int CurrentShield => _currentShield;
+        public bool IsElite => _isElite;
         public float HpNormalized => maxHp > 0 ? Mathf.Clamp01((float)_currentHp / maxHp) : 0f;
         public int AttackDamage => attackDamage;
+        public int CurrentEffectiveAttackDamage
+        {
+            get
+            {
+                float dmg = attackDamage;
+                if (_nextAttackIsHeavyStrike && _currentData != null && _currentData.hasIronShieldCycle)
+                {
+                    dmg = Mathf.Max(1, _currentData.ironShieldFollowupHeavyDamage);
+                    if (_isElite) dmg *= 1.20f;
+                    dmg *= _externalDamageMultiplier;
+                }
+
+                if (_isPhaseTwoActive && _currentData != null)
+                {
+                    dmg *= Mathf.Max(1f, _currentData.secondPhaseDamageMultiplier);
+                }
+
+                return Mathf.Max(1, Mathf.RoundToInt(dmg));
+            }
+        }
+        public bool IsNextActionIronShield => _currentData != null &&
+                                              _currentData.hasIronShieldCycle &&
+                                              ((_actionCount + 1) % Mathf.Max(2, _currentData.ironShieldEveryNActions) == 0);
+        public bool IsNextActionHeavyStrike => _nextAttackIsHeavyStrike && !IsNextActionIronShield;
+        public int CurrentEffectiveIronShieldAmount
+        {
+            get
+            {
+                if (_currentData == null) return 16;
+                float s = Mathf.Max(1, _currentData.ironShieldAmount);
+                if (_isElite) s *= 1.20f;
+                return Mathf.Max(1, Mathf.RoundToInt(s));
+            }
+        }
+        public bool IsNextActionMultiHit => _currentData != null &&
+                                            _currentData.hasMultiHitCycle &&
+                                            ((_actionCount + 1) % Mathf.Max(2, _currentData.multiHitEveryNActions) == 0);
+        public int CurrentMultiHitCount => _currentData != null ? Mathf.Max(2, _currentData.multiHitCount) : 2;
+        public int CurrentEffectiveMultiHitDamage
+        {
+            get
+            {
+                float dmg = _currentData != null ? Mathf.Max(1, _currentData.multiHitDamagePerHit) : 7f;
+                if (_isElite) dmg *= 1.20f;
+                dmg *= _externalDamageMultiplier;
+                if (_isPhaseTwoActive && _currentData != null) dmg *= Mathf.Max(1f, _currentData.secondPhaseDamageMultiplier);
+                return Mathf.Max(1, Mathf.RoundToInt(dmg));
+            }
+        }
         public float AttackInterval => attackInterval;
         public int FlatArmor => _currentData != null ? Mathf.Max(0, _currentData.flatArmor) : 0;
         public bool IsDead => _currentHp <= 0;
         public bool IsPoisoned => _poisonRemaining > 0f;
         public bool IsEnraged => _isEnraged;
+        public bool IsPhaseTwoActive => _isPhaseTwoActive;
+        public bool IsNextActionRitual => _currentData != null &&
+                                          _currentData.hasRitualCycle &&
+                                          ((_actionCount + 1) % Mathf.Max(2, _currentData.ritualEveryNActions) == 0);
         public float AttackProgress => attackInterval > 0f ? Mathf.Clamp01(_attackTimer / attackInterval) : 0f;
         public bool IsTelegraphing => _isCombatActive && !IsDead && AttackProgress >= telegraphThreshold;
         public bool IsAttackTimerPaused { get; set; }
 
         public event Action<EnemyData> OnEnemyInitialized;
         public event Action<int, int> OnHealthChanged;
+        public event Action<int> OnShieldChanged;
         public event Action<int, bool, bool> OnDamaged;
         public event Action<float> OnAttackProgressChanged;
         public event Action<int> OnAttackTriggered;
+        public event Action<int, int> OnRitualPerformed;
+        public event Action<int> OnIronShieldPerformed;
+        public event Action<int, bool> OnShieldAbsorbed;
+        public event Action OnIntentChanged;
         public event Action<bool> OnPoisonStateChanged;
         public event Action<bool> OnEnrageStateChanged;
+        public event Action<string> OnSecondPhaseEntered;
         public event Action OnDied;
 
         private EnemyData _currentData;
         private int _currentHp;
+        private int _currentShield;
+        private int _actionCount;
+        private bool _isElite;
+        private float _externalDamageMultiplier = 1f;
+        private bool _nextAttackIsHeavyStrike;
+        private Coroutine _multiHitRoutine;
         private float _attackTimer;
         private float _hitFlashTimer;
         private int _poisonDamagePerTick;
         private float _poisonRemaining;
         private float _poisonTickAccumulator;
         private bool _isEnraged;
+        private bool _isPhaseTwoActive;
         private bool _isCombatActive = true;
 
         private float _recoilTimer;
@@ -84,6 +154,8 @@ namespace Game.Combat
         private float _idleAnimTimer;
         private float _attackSpriteTimer;
         private float _hurtSpriteTimer;
+        private Coroutine _attackAnimRoutine;
+        private Sprite _activeAttackAnimFrame;
 
         private Vector3 _anchorPosition;
         private Vector3 _basePosition;
@@ -112,6 +184,8 @@ namespace Game.Combat
 
         private void OnDisable()
         {
+            StopMultiHitRoutine();
+            StopAttackAnimRoutine();
             RestoreOriginalMaterial();
         }
 
@@ -147,27 +221,73 @@ namespace Game.Combat
             if (IsAttackTimerPaused)
             {
                 ApplyCombinedTransform();
+                if (_isPhaseTwoActive) ApplyCurrentVisualColor();
                 return;
             }
 
-            float speedMultiplier = (_isEnraged && _currentData != null)
-                ? Mathf.Max(1f, _currentData.enrageSpeedMultiplier)
-                : 1f;
+            float speedMultiplier = 1f;
+            if (_isEnraged && _currentData != null)
+            {
+                speedMultiplier *= Mathf.Max(1f, _currentData.enrageSpeedMultiplier);
+            }
+
+            if (_isPhaseTwoActive && _currentData != null)
+            {
+                speedMultiplier *= Mathf.Max(1f, _currentData.secondPhaseSpeedMultiplier);
+            }
 
             _attackTimer += Time.deltaTime * speedMultiplier;
             if (_attackTimer >= attackInterval)
             {
                 _attackTimer = 0f;
+                bool performRitual = IsNextActionRitual;
+                bool performIronShield = !performRitual && IsNextActionIronShield;
+                bool performMultiHit = !performRitual && !performIronShield && IsNextActionMultiHit;
+                _actionCount++;
+
                 ApplyCombinedTransform();
                 ApplyCurrentVisualColor();
                 OnAttackProgressChanged?.Invoke(0f);
-                OnAttackTriggered?.Invoke(attackDamage);
+
+                if (performRitual && _currentData != null)
+                {
+                    int shieldGain = Mathf.Max(0, _currentData.ritualShieldAmount);
+                    int healGain = Mathf.Max(0, _currentData.ritualHealAmount);
+                    if (shieldGain > 0) AddShield(shieldGain);
+                    if (healGain > 0) Heal(healGain);
+                    TriggerAttackLunge(0.35f, 0.22f);
+                    OnRitualPerformed?.Invoke(shieldGain, healGain);
+                }
+                else if (performIronShield && _currentData != null)
+                {
+                    int shieldGain = CurrentEffectiveIronShieldAmount;
+                    AddShield(shieldGain);
+                    _nextAttackIsHeavyStrike = true;
+                    TriggerAttackLunge(0.30f, 0.20f);
+                    OnIronShieldPerformed?.Invoke(shieldGain);
+                }
+                else if (performMultiHit && _currentData != null)
+                {
+                    StopMultiHitRoutine();
+                    _multiHitRoutine = StartCoroutine(PerformMultiHitRoutine(
+                        CurrentMultiHitCount,
+                        CurrentEffectiveMultiHitDamage,
+                        Mathf.Max(0.05f, _currentData.multiHitInterval)));
+                }
+                else
+                {
+                    int finalDmg = CurrentEffectiveAttackDamage;
+                    _nextAttackIsHeavyStrike = false;
+                    OnAttackTriggered?.Invoke(finalDmg);
+                }
+
+                OnIntentChanged?.Invoke();
             }
             else
             {
                 OnAttackProgressChanged?.Invoke(AttackProgress);
                 ApplyCombinedTransform();
-                if (IsTelegraphing)
+                if (IsTelegraphing || _isPhaseTwoActive)
                 {
                     ApplyCurrentVisualColor();
                 }
@@ -175,21 +295,28 @@ namespace Game.Combat
         }
 
         /// <summary>
-        /// Loads stats, armor, enrage settings, and pixel art or placeholder visuals from an EnemyData asset.
+        /// Loads stats, optional runtime Elite scaling (+35% HP, +20% Attack without mutating the asset),
+        /// armor, enrage/phase2, and pixel art visuals from an EnemyData asset.
         /// </summary>
-        public void Initialize(EnemyData data)
+        public void Initialize(EnemyData data, bool isElite = false, float hpMultiplier = 1f, float damageMultiplier = 1f)
         {
             CaptureBaseTransform();
+            StopMultiHitRoutine();
+            StopAttackAnimRoutine();
             _currentData = data;
+            _isElite = isElite;
+            _externalDamageMultiplier = Mathf.Max(0.1f, damageMultiplier);
             _idleAnimTimer = 0f;
             _attackSpriteTimer = 0f;
             _hurtSpriteTimer = 0f;
 
             if (data != null)
             {
-                maxHp = Mathf.Max(1, data.maxHp);
+                float totalHpMult = (isElite ? 1.35f : 1f) * Mathf.Max(0.1f, hpMultiplier);
+                float totalDmgMult = (isElite ? 1.20f : 1f) * _externalDamageMultiplier;
+                maxHp = Mathf.Max(1, Mathf.RoundToInt(data.maxHp * totalHpMult));
                 attackInterval = Mathf.Max(0.1f, data.attackInterval);
-                attackDamage = Mathf.Max(1, data.attackDamage);
+                attackDamage = Mathf.Max(1, Mathf.RoundToInt(data.attackDamage * totalDmgMult));
 
                 if (data.HasCustomSprites)
                 {
@@ -225,6 +352,8 @@ namespace Game.Combat
             _isCombatActive = active;
             if (!active)
             {
+                StopMultiHitRoutine();
+                StopAttackAnimRoutine();
                 ResetTelegraphTransform();
             }
         }
@@ -232,11 +361,16 @@ namespace Game.Combat
         public void ResetUnit()
         {
             CaptureBaseTransform();
+            StopMultiHitRoutine();
+            StopAttackAnimRoutine();
 
             bool wasPoisoned = _poisonRemaining > 0f;
             bool wasEnraged = _isEnraged;
 
             _currentHp = maxHp;
+            _currentShield = 0;
+            _actionCount = 0;
+            _nextAttackIsHeavyStrike = false;
             _attackTimer = 0f;
             _hitFlashTimer = 0f;
             _recoilTimer = 0f;
@@ -248,6 +382,7 @@ namespace Game.Combat
             _poisonRemaining = 0f;
             _poisonTickAccumulator = 0f;
             _isEnraged = false;
+            _isPhaseTwoActive = false;
             _isCombatActive = true;
             IsAttackTimerPaused = false;
 
@@ -266,7 +401,9 @@ namespace Game.Combat
             }
 
             OnHealthChanged?.Invoke(_currentHp, maxHp);
+            OnShieldChanged?.Invoke(_currentShield);
             OnAttackProgressChanged?.Invoke(0f);
+            OnIntentChanged?.Invoke();
         }
 
         /// <summary>
@@ -285,9 +422,20 @@ namespace Game.Combat
                 ? Mathf.Max(1, amount - FlatArmor)
                 : amount;
 
-            _currentHp = Mathf.Max(0, _currentHp - effectiveDamage);
+            int remainingDamage = effectiveDamage;
+            if (_currentShield > 0 && !ignoreArmor)
+            {
+                int absorbed = Mathf.Min(_currentShield, remainingDamage);
+                _currentShield -= absorbed;
+                remainingDamage -= absorbed;
+                OnShieldChanged?.Invoke(_currentShield);
+                OnShieldAbsorbed?.Invoke(absorbed, _currentShield == 0);
+            }
+
+            _currentHp = Mathf.Max(0, _currentHp - remainingDamage);
             TriggerHitFlash();
             CheckEnrageTrigger();
+            CheckSecondPhaseTrigger();
             OnDamaged?.Invoke(effectiveDamage, ignoreArmor, wasMitigatedByArmor);
             OnHealthChanged?.Invoke(_currentHp, maxHp);
 
@@ -295,11 +443,34 @@ namespace Game.Combat
             {
                 _isCombatActive = false;
                 _hitFlashTimer = 0f;
+                StopAttackAnimRoutine();
                 RestoreOriginalMaterial();
                 ResetTelegraphTransform();
                 ClearPoisonInternal();
                 OnDied?.Invoke();
             }
+        }
+
+        public void AddShield(int amount)
+        {
+            if (IsDead || amount <= 0)
+            {
+                return;
+            }
+
+            _currentShield += amount;
+            OnShieldChanged?.Invoke(_currentShield);
+        }
+
+        public void Heal(int amount)
+        {
+            if (IsDead || amount <= 0)
+            {
+                return;
+            }
+
+            _currentHp = Mathf.Min(maxHp, _currentHp + amount);
+            OnHealthChanged?.Invoke(_currentHp, maxHp);
         }
 
         /// <summary>
@@ -351,6 +522,34 @@ namespace Game.Combat
             OnAttackProgressChanged?.Invoke(AttackProgress);
         }
 
+        private IEnumerator PerformMultiHitRoutine(int hitCount, int damagePerHit, float interval)
+        {
+            for (int i = 0; i < hitCount; i++)
+            {
+                if (IsDead || !_isCombatActive)
+                {
+                    break;
+                }
+
+                OnAttackTriggered?.Invoke(damagePerHit);
+                if (i < hitCount - 1)
+                {
+                    yield return new WaitForSeconds(interval);
+                }
+            }
+
+            _multiHitRoutine = null;
+        }
+
+        private void StopMultiHitRoutine()
+        {
+            if (_multiHitRoutine != null)
+            {
+                StopCoroutine(_multiHitRoutine);
+                _multiHitRoutine = null;
+            }
+        }
+
         private void CheckEnrageTrigger()
         {
             if (_isEnraged || IsDead || _currentData == null || !_currentData.hasEnrage)
@@ -364,6 +563,31 @@ namespace Game.Combat
                 ApplyCurrentVisualColor();
                 OnEnrageStateChanged?.Invoke(true);
                 Debug.Log($"[EnemyCombatUnit] {EnemyName} ÖFKELENDİ! Saldırı hızı x{_currentData.enrageSpeedMultiplier:0.0}");
+            }
+        }
+
+        private void CheckSecondPhaseTrigger()
+        {
+            if (_isPhaseTwoActive || IsDead || _currentData == null || !_currentData.hasSecondPhase)
+            {
+                return;
+            }
+
+            if (HpNormalized <= _currentData.secondPhaseHpThreshold)
+            {
+                _isPhaseTwoActive = true;
+                if (_currentData.secondPhaseShieldBonus > 0)
+                {
+                    AddShield(_currentData.secondPhaseShieldBonus);
+                }
+
+                ApplyCurrentVisualColor();
+                string title = string.IsNullOrEmpty(_currentData.secondPhaseAnnouncement)
+                    ? "FAZ II: KIZIL ÖFKE"
+                    : _currentData.secondPhaseAnnouncement;
+                OnSecondPhaseEntered?.Invoke(title);
+                OnIntentChanged?.Invoke();
+                Debug.Log($"[EnemyCombatUnit] {EnemyName} -> {title}!");
             }
         }
 
@@ -416,11 +640,61 @@ namespace Game.Combat
             _lungeDuration = Mathf.Max(0.05f, duration);
             _lungeTimer = _lungeDuration;
 
-            if (_usesCustomSprite && _currentData != null && _currentData.attackSprite != null)
+            if (_usesCustomSprite && _currentData != null)
             {
-                _attackSpriteTimer = 0.25f;
-                ApplyActiveSprite();
+                if (_currentData.HasAttackFrames)
+                {
+                    StopAttackAnimRoutine();
+                    _attackSpriteTimer = 0f;
+                    if (isActiveAndEnabled)
+                    {
+                        _attackAnimRoutine = StartCoroutine(PlayAttackFramesRoutine(
+                            _currentData.attackFrames,
+                            _currentData.attackFrameDuration));
+                    }
+                }
+                else if (_currentData.attackSprite != null)
+                {
+                    StopAttackAnimRoutine();
+                    _attackSpriteTimer = 0.25f;
+                    ApplyActiveSprite();
+                }
             }
+        }
+
+        private void StopAttackAnimRoutine()
+        {
+            if (_attackAnimRoutine != null)
+            {
+                StopCoroutine(_attackAnimRoutine);
+                _attackAnimRoutine = null;
+            }
+
+            _activeAttackAnimFrame = null;
+        }
+
+        private System.Collections.IEnumerator PlayAttackFramesRoutine(Sprite[] frames, float frameDuration)
+        {
+            float dur = Mathf.Max(0.02f, frameDuration);
+            for (int i = 0; i < frames.Length; i++)
+            {
+                if (IsDead || !_usesCustomSprite)
+                {
+                    break;
+                }
+
+                if (frames[i] != null)
+                {
+                    _activeAttackAnimFrame = frames[i];
+                    ApplyActiveSprite();
+                }
+
+                yield return new WaitForSeconds(dur);
+            }
+
+            _activeAttackAnimFrame = null;
+            _attackAnimRoutine = null;
+            ApplyActiveSprite();
         }
 
         private void UpdateSpriteAnimation()
@@ -470,6 +744,12 @@ namespace Game.Combat
             if (_hurtSpriteTimer > 0f && _currentData.hurtSprite != null)
             {
                 spriteRenderer.sprite = _currentData.hurtSprite;
+                return;
+            }
+
+            if (_activeAttackAnimFrame != null)
+            {
+                spriteRenderer.sprite = _activeAttackAnimFrame;
                 return;
             }
 
@@ -679,6 +959,12 @@ namespace Game.Combat
             if (_isEnraged)
             {
                 activeColor = Color.Lerp(baseColor, enrageTintColor, 0.72f);
+            }
+
+            if (_isPhaseTwoActive)
+            {
+                float pulse = 0.24f + 0.14f * (0.5f + 0.5f * Mathf.Sin(Time.time * 6.5f));
+                activeColor = Color.Lerp(activeColor, phaseTwoTintColor, pulse);
             }
 
             if (_poisonRemaining > 0f)

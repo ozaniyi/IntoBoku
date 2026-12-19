@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using Game.Recognition;
+using Game.Relics;
+using Game.Run;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -24,9 +26,14 @@ namespace Game.Combat
         [SerializeField] private DrawingPad drawingPad;
         [SerializeField] private SpellCooldownManager cooldownManager;
         [SerializeField] private EnemyCombatUnit enemy;
+        [SerializeField] private RelicManager relicManager;
 
         [Header("Player Stats")]
         [SerializeField, Min(1)] private int maxPlayerHp = 100;
+
+        [Header("Perfect Draw & Flow Combo")]
+        [SerializeField, Range(0.65f, 0.99f)] private float perfectScoreThreshold = 0.85f;
+        [SerializeField, Range(0f, 1f)] private float perfectBonusMultiplier = 0.20f;
 
         [Header("Test Encounter Roster (Keys 1-4 or Next Enemy button)")]
         public List<EnemyData> testEnemies = new List<EnemyData>();
@@ -36,6 +43,10 @@ namespace Game.Combat
         public int MaxPlayerHp => maxPlayerHp;
         public int CurrentPlayerHp => _currentPlayerHp;
         public int ShieldCharges => _shieldCharges;
+        public int BonusShieldPoints => _bonusShieldPoints;
+        public int CurrentCombo => _currentCombo;
+        public int RunAttackDamageBonus => _runAttackDamageBonus;
+        public int ActiveAscensionLevel => _isPracticeMode ? 0 : _activeAscensionLevel;
         public CombatState State => _state;
         public EnemyCombatUnit Enemy => enemy;
         public EnemyData CurrentEnemyData => _currentEnemyData;
@@ -45,11 +56,15 @@ namespace Game.Combat
 
         public event Action<int, int> OnPlayerHealthChanged;
         public event Action<int> OnShieldChanged;
+        public event Action<int, int> OnShieldDetailedChanged;
+        public event Action<int, float> OnComboChanged;
         public event Action<SpellData> OnSpellCast;
         public event Action<SpellData, bool> OnSpellResolved;
+        public event Action<SpellData, float, bool, int> OnSpellCastDetailed;
         public event Action<int> OnPlayerHealed;
         public event Action<int> OnPlayerDamaged;
         public event Action OnPlayerBlockedAttack;
+        public event Action<string, Color> OnRelicCustomFeedback;
         public event Action<EnemyData> OnEncounterStarted;
         public event Action<CombatState> OnCombatEnded;
         public event Action OnCombatRestarted;
@@ -58,10 +73,18 @@ namespace Game.Combat
 
         private int _currentPlayerHp;
         private int _shieldCharges;
+        private int _bonusShieldPoints;
+        private int _consecutiveSuccessDraws;
+        private int _currentCombo;
+        private int _runAttackDamageBonus;
+        private int _activeAscensionLevel;
+        private bool _calmMindUsedThisCombat;
         private CombatState _state = CombatState.Active;
         private EnemyData _currentEnemyData;
         private int _currentEnemyIndex;
         private bool _isPracticeMode;
+
+        private bool RelicsActive => !_isPracticeMode && relicManager != null;
 
         private void Awake()
         {
@@ -84,8 +107,17 @@ namespace Game.Combat
                 enemy = FindFirstObjectByType<EnemyCombatUnit>();
             }
 
+            if (relicManager == null)
+            {
+                relicManager = FindFirstObjectByType<RelicManager>(FindObjectsInactive.Include);
+            }
+
             _currentPlayerHp = maxPlayerHp;
             _shieldCharges = 0;
+            _bonusShieldPoints = 0;
+            _consecutiveSuccessDraws = 0;
+            _currentCombo = 0;
+            _calmMindUsedThisCombat = false;
             _state = CombatState.Active;
         }
 
@@ -94,6 +126,7 @@ namespace Game.Combat
             if (drawingPad != null)
             {
                 drawingPad.OnSpellRecognized += HandleSpellRecognized;
+                drawingPad.OnSpellFailed += HandleSpellFailedForRelics;
             }
 
             if (enemy != null)
@@ -108,6 +141,7 @@ namespace Game.Combat
             if (drawingPad != null)
             {
                 drawingPad.OnSpellRecognized -= HandleSpellRecognized;
+                drawingPad.OnSpellFailed -= HandleSpellFailedForRelics;
             }
 
             if (enemy != null)
@@ -157,6 +191,34 @@ namespace Game.Combat
         public void SetPracticeMode(bool enabled)
         {
             _isPracticeMode = enabled;
+            if (enabled)
+            {
+                _activeAscensionLevel = 0;
+            }
+        }
+
+        public void SetActiveAscensionLevel(int level)
+        {
+            _activeAscensionLevel = _isPracticeMode ? 0 : Mathf.Clamp(level, 0, RunStatsTracker.MaxAscensionLevel);
+        }
+
+        /// <summary>
+        /// Updates the player's max HP for the active run (e.g., permanent Max HP bonuses from Shrines).
+        /// </summary>
+        public void SetMaxPlayerHp(int newMaxHp)
+        {
+            maxPlayerHp = Mathf.Max(1, newMaxHp);
+            _currentPlayerHp = Mathf.Clamp(_currentPlayerHp, 0, maxPlayerHp);
+            OnPlayerHealthChanged?.Invoke(_currentPlayerHp, maxPlayerHp);
+        }
+
+        /// <summary>
+        /// Sets the persistent flat attack damage bonus earned during the active run (e.g., Campfire Sharpen).
+        /// Ignored automatically while in Dojo practice mode.
+        /// </summary>
+        public void SetRunAttackDamageBonus(int bonus)
+        {
+            _runAttackDamageBonus = Mathf.Max(0, bonus);
         }
 
         /// <summary>
@@ -166,8 +228,27 @@ namespace Game.Combat
         {
             _currentPlayerHp = maxPlayerHp;
             _shieldCharges = 0;
+            _bonusShieldPoints = 0;
             OnPlayerHealthChanged?.Invoke(_currentPlayerHp, maxPlayerHp);
             OnShieldChanged?.Invoke(_shieldCharges);
+            OnShieldDetailedChanged?.Invoke(_shieldCharges, _bonusShieldPoints);
+        }
+
+        public void ResetCombo()
+        {
+            if (_currentCombo != 0)
+            {
+                _currentCombo = 0;
+                OnComboChanged?.Invoke(0, 0f);
+            }
+        }
+
+        public static float GetComboBonusMultiplier(int combo)
+        {
+            if (combo >= 8) return 0.30f;
+            if (combo >= 5) return 0.20f;
+            if (combo >= 3) return 0.10f;
+            return 0f;
         }
 
         /// <summary>
@@ -197,18 +278,29 @@ namespace Game.Combat
         /// </summary>
         public void StartEncounter(EnemyData enemyData)
         {
-            StartEncounter(enemyData, maxPlayerHp);
+            StartEncounter(enemyData, maxPlayerHp, isElite: false);
         }
 
         /// <summary>
-        /// Starts a combat encounter against enemyData preserving the player's current run HP.
+        /// Starts a combat encounter against enemyData preserving the player's current run HP,
+        /// with optional runtime Elite scaling (+35% HP, +20% Damage).
         /// </summary>
-        public void StartEncounter(EnemyData enemyData, int startingPlayerHp)
+        public void StartEncounter(EnemyData enemyData, int startingPlayerHp, bool isElite = false)
         {
             _currentEnemyData = enemyData;
             _state = CombatState.Active;
             _currentPlayerHp = Mathf.Clamp(startingPlayerHp, 1, maxPlayerHp);
             _shieldCharges = 0;
+            _bonusShieldPoints = 0;
+            _consecutiveSuccessDraws = 0;
+            _currentCombo = 0;
+            _calmMindUsedThisCombat = false;
+
+            if (RelicsActive && relicManager.HasRelic(RelicId.InkArmor))
+            {
+                _bonusShieldPoints += 12;
+                relicManager.NotifyTriggered(RelicId.InkArmor);
+            }
 
             cooldownManager?.ResetAll();
 
@@ -216,7 +308,9 @@ namespace Game.Combat
             {
                 if (enemyData != null)
                 {
-                    enemy.Initialize(enemyData);
+                    float hpMult = _isPracticeMode ? 1f : RunStatsTracker.GetEnemyHpMultiplier(_activeAscensionLevel);
+                    float dmgMult = _isPracticeMode ? 1f : RunStatsTracker.GetEnemyDamageMultiplier(_activeAscensionLevel);
+                    enemy.Initialize(enemyData, isElite, hpMult, dmgMult);
                 }
                 else
                 {
@@ -234,8 +328,24 @@ namespace Game.Combat
 
             OnPlayerHealthChanged?.Invoke(_currentPlayerHp, maxPlayerHp);
             OnShieldChanged?.Invoke(_shieldCharges);
+            OnShieldDetailedChanged?.Invoke(_shieldCharges, _bonusShieldPoints);
+            OnComboChanged?.Invoke(0, 0f);
             OnEncounterStarted?.Invoke(_currentEnemyData);
             OnCombatRestarted?.Invoke();
+
+            // Kızıl Fırça (CrimsonBrush): Start normal combat with 10 opening damage & Flow x1
+            // Skipped in Dojo (RelicsActive == false) and during Tutorial (enemy.IsAttackTimerPaused == true)
+            if (RelicsActive &&
+                relicManager.HasRelic(RelicId.CrimsonBrush) &&
+                enemy != null &&
+                !enemy.IsAttackTimerPaused &&
+                !enemy.IsDead)
+            {
+                _currentCombo = 1;
+                OnComboChanged?.Invoke(_currentCombo, GetComboBonusMultiplier(_currentCombo));
+                relicManager.NotifyTriggered(RelicId.CrimsonBrush);
+                enemy.TakeDamage(10);
+            }
         }
 
         /// <summary>
@@ -323,22 +433,59 @@ namespace Game.Combat
             }
 
             bool triggeredExecuteBonus = false;
+            bool triggerSharpBrush = false;
+
+            _currentCombo++;
+            float comboBonus = GetComboBonusMultiplier(_currentCombo);
+            bool isPerfect = result.Score >= perfectScoreThreshold;
+            float perfectBonus = isPerfect ? perfectBonusMultiplier : 0f;
+            float drawMasteryMultiplier = 1f + comboBonus + perfectBonus;
+
+            if (RelicsActive && relicManager.HasRelic(RelicId.SharpBrush))
+            {
+                _consecutiveSuccessDraws++;
+                if (_consecutiveSuccessDraws >= 3)
+                {
+                    triggerSharpBrush = true;
+                    _consecutiveSuccessDraws = 0;
+                }
+            }
 
             switch (spell.spellType)
             {
                 case SpellType.Attack:
-                    enemy?.TakeDamage(spell.damage);
+                    enemy?.TakeDamage(ApplyDamageModifiers(spell, spell.damage, triggerSharpBrush, drawMasteryMultiplier));
                     break;
 
                 case SpellType.Shield:
                     _shieldCharges += Mathf.Max(1, spell.shieldAmount);
+                    int extraShield = 0;
+                    if (RelicsActive && relicManager.HasRelic(RelicId.IronEarth))
+                    {
+                        extraShield += 5;
+                        relicManager.NotifyTriggered(RelicId.IronEarth);
+                    }
+
+                    if (drawMasteryMultiplier > 1.001f)
+                    {
+                        int baseShieldValue = extraShield > 0 ? extraShield : 10;
+                        int bonusFromDraw = Mathf.CeilToInt(baseShieldValue * (comboBonus + perfectBonus));
+                        extraShield += Mathf.Max(1, bonusFromDraw);
+                    }
+
+                    if (extraShield > 0)
+                    {
+                        _bonusShieldPoints += extraShield;
+                    }
+
                     OnShieldChanged?.Invoke(_shieldCharges);
+                    OnShieldDetailedChanged?.Invoke(_shieldCharges, _bonusShieldPoints);
                     break;
 
                 case SpellType.Stun:
                     if (enemy != null)
                     {
-                        enemy.TakeDamage(spell.damage);
+                        enemy.TakeDamage(ApplyDamageModifiers(spell, spell.damage, triggerSharpBrush, drawMasteryMultiplier));
                         if (!enemy.IsDead)
                         {
                             enemy.PushbackAttackTimer(spell.stunPushbackPercent);
@@ -351,7 +498,7 @@ namespace Game.Combat
                     {
                         if (spell.damage > 0)
                         {
-                            enemy.TakeDamage(spell.damage);
+                            enemy.TakeDamage(ApplyDamageModifiers(spell, spell.damage, triggerSharpBrush, drawMasteryMultiplier));
                         }
 
                         if (!enemy.IsDead && spell.dotDamagePerTick > 0 && spell.dotDurationSeconds > 0f)
@@ -364,8 +511,11 @@ namespace Game.Combat
                 case SpellType.Heal:
                     if (spell.healAmount > 0)
                     {
+                        int finalHeal = drawMasteryMultiplier > 1.001f
+                            ? Mathf.CeilToInt(spell.healAmount * drawMasteryMultiplier)
+                            : spell.healAmount;
                         int beforeHp = _currentPlayerHp;
-                        _currentPlayerHp = Mathf.Min(maxPlayerHp, _currentPlayerHp + spell.healAmount);
+                        _currentPlayerHp = Mathf.Min(maxPlayerHp, _currentPlayerHp + finalHeal);
                         OnPlayerHealthChanged?.Invoke(_currentPlayerHp, maxPlayerHp);
                         OnPlayerHealed?.Invoke(Mathf.Max(0, _currentPlayerHp - beforeHp));
                     }
@@ -375,9 +525,10 @@ namespace Game.Combat
                     if (enemy != null)
                     {
                         triggeredExecuteBonus = enemy.HpNormalized <= spell.executeHpThreshold;
-                        int finalDamage = triggeredExecuteBonus
+                        int baseDamage = triggeredExecuteBonus
                             ? spell.damage + spell.executeBonusDamage
                             : spell.damage;
+                        int finalDamage = ApplyDamageModifiers(spell, baseDamage, triggerSharpBrush, drawMasteryMultiplier);
                         if (triggeredExecuteBonus)
                         {
                             Debug.Log($"[CombatController] EXECUTE triggered! Dealing {finalDamage} damage.");
@@ -388,8 +539,99 @@ namespace Game.Combat
                     break;
             }
 
+            if (isPerfect && RelicsActive && relicManager.HasRelic(RelicId.GoldenSeal))
+            {
+                _bonusShieldPoints += 4;
+                OnShieldChanged?.Invoke(_shieldCharges);
+                OnShieldDetailedChanged?.Invoke(_shieldCharges, _bonusShieldPoints);
+                relicManager.NotifyTriggered(RelicId.GoldenSeal);
+                OnRelicCustomFeedback?.Invoke("+4 KALKAN", new Color(0.831f, 0.639f, 0.349f, 1f));
+            }
+
+            OnComboChanged?.Invoke(_currentCombo, comboBonus);
             OnSpellCast?.Invoke(spell);
             OnSpellResolved?.Invoke(spell, triggeredExecuteBonus);
+            OnSpellCastDetailed?.Invoke(spell, result.Score, isPerfect, _currentCombo);
+        }
+
+        private void HandleSpellFailedForRelics(RecognitionResult result)
+        {
+            _consecutiveSuccessDraws = 0;
+
+            if (RelicsActive &&
+                relicManager.HasRelic(RelicId.CalmMind) &&
+                !_calmMindUsedThisCombat &&
+                _currentCombo > 0)
+            {
+                _calmMindUsedThisCombat = true;
+                relicManager.NotifyTriggered(RelicId.CalmMind);
+                OnRelicCustomFeedback?.Invoke("Akış Korundu!", new Color(0.831f, 0.639f, 0.349f, 1f));
+                return;
+            }
+
+            ResetCombo();
+        }
+
+        private int ApplyDamageModifiers(SpellData spell, int baseDamage, bool triggerSharpBrush, float drawMasteryMultiplier)
+        {
+            if (baseDamage <= 0 || spell == null)
+            {
+                return baseDamage;
+            }
+
+            int modified = baseDamage;
+
+            // Campfire Ink Sharpening (+N flat damage to all damaging spells in normal runs only)
+            if (!_isPracticeMode && _runAttackDamageBonus > 0)
+            {
+                modified += _runAttackDamageBonus;
+            }
+
+            if (RelicsActive)
+            {
+                // Usta Kesik: 一 (Kesik) +3 flat damage
+                if (spell.spellId == "kesik" && relicManager.HasRelic(RelicId.MasterSlash))
+                {
+                    modified += 3;
+                    relicManager.NotifyTriggered(RelicId.MasterSlash);
+                }
+
+                // Yıldırım Mührü: 下 (Bastır) +10 flat damage
+                if ((spell.spellId == "bastir" || spell.spellType == SpellType.Stun) && relicManager.HasRelic(RelicId.ThunderSeal))
+                {
+                    modified += 10;
+                    relicManager.NotifyTriggered(RelicId.ThunderSeal);
+                }
+
+                // Kor Mühür: 火 (Alev) +30% damage
+                if (spell.spellId == "alev" && relicManager.HasRelic(RelicId.EmberSeal))
+                {
+                    modified = Mathf.RoundToInt(modified * 1.30f);
+                    relicManager.NotifyTriggered(RelicId.EmberSeal);
+                }
+
+                // Keskin Fırça: Every 3rd consecutive draw +35% damage
+                if (triggerSharpBrush)
+                {
+                    modified = Mathf.RoundToInt(modified * 1.35f);
+                    relicManager.NotifyTriggered(RelicId.SharpBrush);
+                }
+
+                // Sarsılmaz İrade: Below 40% HP, all damaging spells +25% damage
+                if (_currentPlayerHp < maxPlayerHp * 0.40f && relicManager.HasRelic(RelicId.UnbreakableWill))
+                {
+                    modified = Mathf.RoundToInt(modified * 1.25f);
+                    relicManager.NotifyTriggered(RelicId.UnbreakableWill);
+                }
+            }
+
+            // Apply Perfect Draw (+20%) + Flow Combo (+10%/+20%/+30%) with CeilToInt so small values feel rewarding
+            if (drawMasteryMultiplier > 1.001f)
+            {
+                modified = Mathf.CeilToInt(modified * drawMasteryMultiplier);
+            }
+
+            return modified;
         }
 
         private void HandleEnemyAttack(int damage)
@@ -403,9 +645,25 @@ namespace Game.Combat
             {
                 _shieldCharges--;
                 OnShieldChanged?.Invoke(_shieldCharges);
+                OnShieldDetailedChanged?.Invoke(_shieldCharges, _bonusShieldPoints);
                 OnPlayerBlockedAttack?.Invoke();
                 Debug.Log($"[CombatController] Shield blocked {damage} damage! Remaining shields: {_shieldCharges}");
                 return;
+            }
+
+            if (_bonusShieldPoints > 0)
+            {
+                int absorbed = Mathf.Min(_bonusShieldPoints, damage);
+                _bonusShieldPoints -= absorbed;
+                damage -= absorbed;
+                OnShieldChanged?.Invoke(_shieldCharges);
+                OnShieldDetailedChanged?.Invoke(_shieldCharges, _bonusShieldPoints);
+
+                if (damage <= 0)
+                {
+                    OnPlayerBlockedAttack?.Invoke();
+                    return;
+                }
             }
 
             _currentPlayerHp = Mathf.Max(0, _currentPlayerHp - damage);
@@ -442,12 +700,25 @@ namespace Game.Combat
         private void EndCombat(CombatState finalState)
         {
             _state = finalState;
+            ResetCombo();
             enemy?.SetCombatActive(false);
 
             if (drawingPad != null)
             {
                 drawingPad.CancelCurrentGesture();
                 drawingPad.enabled = false;
+            }
+
+            if (finalState == CombatState.Victory && RelicsActive && relicManager.HasRelic(RelicId.BloodCalligraphy))
+            {
+                int beforeHp = _currentPlayerHp;
+                _currentPlayerHp = Mathf.Min(maxPlayerHp, _currentPlayerHp + 10);
+                OnPlayerHealthChanged?.Invoke(_currentPlayerHp, maxPlayerHp);
+                if (_currentPlayerHp > beforeHp)
+                {
+                    OnPlayerHealed?.Invoke(_currentPlayerHp - beforeHp);
+                }
+                relicManager.NotifyTriggered(RelicId.BloodCalligraphy);
             }
 
             Debug.Log($"[CombatController] Combat ended: {finalState}");

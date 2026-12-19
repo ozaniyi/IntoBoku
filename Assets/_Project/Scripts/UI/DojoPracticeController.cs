@@ -333,6 +333,7 @@ namespace Game.UI
             {
                 combatController.OnPracticeEnemyDefeated -= HandlePracticeEnemyDefeated;
                 combatController.OnPracticePlayerDepleted -= HandlePracticePlayerDepleted;
+                combatController.ResetCombo();
                 combatController.SetPracticeMode(false);
             }
 
@@ -527,8 +528,9 @@ namespace Game.UI
                 btnGo.transform.SetParent(enemyListContainer, false);
 
                 LayoutElement le = btnGo.GetComponent<LayoutElement>();
-                le.minHeight = 104f;
-                le.preferredHeight = 104f;
+                float itemHeight = _enemies.Count >= 5 ? 82f : 100f;
+                le.minHeight = itemHeight;
+                le.preferredHeight = itemHeight;
 
                 Image bg = btnGo.GetComponent<Image>();
                 SumiUiStyle.ApplySlicedFrame(bg, cardFrameSprite, Color.white);
@@ -548,16 +550,27 @@ namespace Game.UI
                 RectTransform lblRt = lblGo.GetComponent<RectTransform>();
                 lblRt.anchorMin = Vector2.zero;
                 lblRt.anchorMax = Vector2.one;
-                lblRt.offsetMin = new Vector2(24f, 8f);
-                lblRt.offsetMax = new Vector2(-24f, -8f);
+                lblRt.offsetMin = new Vector2(20f, 6f);
+                lblRt.offsetMax = new Vector2(-20f, -6f);
 
                 Text lbl = lblGo.GetComponent<Text>();
                 lbl.font = labelFont;
-                lbl.fontSize = 32;
+                lbl.fontSize = _enemies.Count >= 7 ? 22 : (_enemies.Count >= 6 ? 24 : (_enemies.Count >= 5 ? 28 : 32));
                 lbl.alignment = TextAnchor.MiddleCenter;
+                lbl.horizontalOverflow = HorizontalWrapMode.Wrap;
+                lbl.resizeTextForBestFit = true;
+                lbl.resizeTextMinSize = 18;
+                lbl.resizeTextMaxSize = 26;
                 lbl.raycastTarget = false;
-                string armorTag = data.flatArmor > 0 ? $"  |  Zırh {data.flatArmor}" : string.Empty;
-                lbl.text = $"{data.enemyName}  •  HP {data.maxHp}{armorTag}";
+                string extraTag = data.flatArmor > 0
+                    ? $" | Zırh {data.flatArmor}"
+                    : (data.hasRitualCycle ? " | Ritüel"
+                    : (data.hasIronShieldCycle ? " | Demir Kalkan"
+                    : (data.hasMultiHitCycle ? " | Çift Hançer"
+                    : (data.hasSecondPhase ? " | Boss" : string.Empty))));
+                lbl.text = _enemies.Count >= 6
+                    ? $"{data.enemyName}\nHP {data.maxHp}{extraTag}"
+                    : $"{data.enemyName}  •  HP {data.maxHp}{extraTag}";
 
                 _enemyOptionButtons.Add(btn);
                 _enemyOptionImages.Add(bg);

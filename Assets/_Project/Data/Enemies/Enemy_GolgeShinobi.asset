@@ -1,0 +1,58 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 64f23d728acbfe940ab670c3809396d9, type: 3}
+  m_Name: Enemy_GolgeShinobi
+  m_EditorClassIdentifier: Assembly-CSharp::Game.Combat.EnemyData
+  enemyName: "G\xF6lge Shinobi"
+  archetype: 0
+  maxHp: 80
+  attackInterval: 2.5
+  attackDamage: 10
+  flatArmor: 0
+  hasEnrage: 0
+  enrageHpThreshold: 0.5
+  enrageSpeedMultiplier: 1.3
+  hasRitualCycle: 0
+  ritualEveryNActions: 2
+  ritualShieldAmount: 14
+  ritualHealAmount: 10
+  hasMultiHitCycle: 1
+  multiHitEveryNActions: 2
+  multiHitCount: 2
+  multiHitDamagePerHit: 7
+  multiHitInterval: 0.22
+  hasIronShieldCycle: 0
+  ironShieldEveryNActions: 2
+  ironShieldAmount: 16
+  ironShieldFollowupHeavyDamage: 17
+  hasSecondPhase: 0
+  secondPhaseHpThreshold: 0.5
+  secondPhaseShieldBonus: 20
+  secondPhaseSpeedMultiplier: 1.2
+  secondPhaseDamageMultiplier: 1.2
+  secondPhaseAnnouncement: "FAZ II: KIZIL \xD6FKE"
+  idleFrames:
+  - {fileID: 21300000, guid: c2c683ac13bc9d6428a89fd70cdc6459, type: 3}
+  - {fileID: 21300000, guid: 99a031e01de02c14d9787d4c8289f17d, type: 3}
+  - {fileID: 21300000, guid: 0b309ed6ec4522f49bbf70bd3f6e95d3, type: 3}
+  idleFrameRate: 4.5
+  attackFrames:
+  - {fileID: 21300000, guid: 8b498cb125f05bd499131cfb3cc56785, type: 3}
+  - {fileID: 21300000, guid: 9804a6ebfb5941f4c8face3afbaf86a8, type: 3}
+  - {fileID: 21300000, guid: 87da716f122a94e499c8858c19d42240, type: 3}
+  attackFrameDuration: 0.11
+  attackSprite: {fileID: 21300000, guid: 0b309ed6ec4522f49bbf70bd3f6e95d3, type: 3}
+  hurtSprite: {fileID: 0}
+  spriteOffset: {x: 0, y: 0}
+  spriteScale: 2
+  placeholderColor: {r: 0.16, g: 0.12, b: 0.2, a: 1}
+  placeholderScale: {x: 42, y: 42}

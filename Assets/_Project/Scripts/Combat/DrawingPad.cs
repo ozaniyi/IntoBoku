@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using Game.Audio;
 using Game.Recognition;
 using Game.UI;
 using UnityEngine;
@@ -26,6 +27,7 @@ namespace Game.Combat
         [SerializeField] private Camera targetCamera;
         [SerializeField] private RectTransform drawingArea;
         [SerializeField] private PixelInkCanvas pixelInkCanvas;
+        [SerializeField] private InkSplatterEffect inkSplatterEffect;
         [SerializeField] private InkTrail inkTrail;
 
         [Header("Recognition Settings")]
@@ -49,6 +51,8 @@ namespace Game.Combat
         public event Action<SpellData, RecognitionResult> OnSpellRecognized;
         public event Action<RecognitionResult> OnSpellFailed;
 
+        public Vector2 LastStrokeScreenPosition => _lastScreenPoint;
+
         private readonly List<Point2D> _recordedPoints = new List<Point2D>();
         private readonly List<GestureTemplate> _compiledTemplates = new List<GestureTemplate>();
         private readonly Dictionary<string, SpellData> _spellsByTemplateName = new Dictionary<string, SpellData>();
@@ -67,6 +71,7 @@ namespace Game.Combat
         private int _currentStrokeId = -1;
         private Vector3 _lastWorldPoint;
         private Vector2 _lastScreenPoint;
+        private float _lastScreenSampleTime;
         private int _currentStrokeStartIndex;
         private float _currentStrokeWorldLength;
         private float _currentStrokeScreenLength;
@@ -85,6 +90,11 @@ namespace Game.Combat
             if (pixelInkCanvas == null && drawingArea != null)
             {
                 pixelInkCanvas = drawingArea.GetComponentInChildren<PixelInkCanvas>(true);
+            }
+
+            if (inkSplatterEffect == null && drawingArea != null)
+            {
+                inkSplatterEffect = drawingArea.GetComponentInChildren<InkSplatterEffect>(true);
             }
 
             if (pixelInkCanvas != null)
@@ -382,6 +392,7 @@ namespace Game.Combat
             _currentStrokeScreenLength = 0f;
             RestorePadPosition();
             pixelInkCanvas?.ClearImmediate();
+            inkSplatterEffect?.ClearAll();
             if (pixelInkCanvas == null)
             {
                 inkTrail?.ClearAll();
@@ -431,11 +442,13 @@ namespace Game.Combat
             _currentStrokeWorldLength = 0f;
             _currentStrokeScreenLength = 0f;
             _lastScreenPoint = screenPosition;
+            _lastScreenSampleTime = Time.unscaledTime;
 
             Vector3 worldPoint = ScreenToInkWorldPoint(screenPosition);
             _lastWorldPoint = worldPoint;
 
             _recordedPoints.Add(new Point2D(worldPoint.x, worldPoint.y, _currentStrokeId));
+            AudioManager.Instance?.PlayBrushStart();
             if (pixelInkCanvas != null)
             {
                 pixelInkCanvas.BeginStroke(screenPosition);
@@ -453,11 +466,16 @@ namespace Game.Combat
                 pixelInkCanvas.ContinueStroke(screenPosition);
             }
 
-            float screenStep = Vector2.Distance(_lastScreenPoint, screenPosition);
+            Vector2 screenDelta = screenPosition - _lastScreenPoint;
+            float screenStep = screenDelta.magnitude;
             if (screenStep > 0.01f)
             {
+                float now = Time.unscaledTime;
+                float dt = Mathf.Max(0.004f, now - _lastScreenSampleTime);
+                inkSplatterEffect?.TrySpawnFlickSplatter(screenPosition, screenDelta / dt);
                 _currentStrokeScreenLength += screenStep;
                 _lastScreenPoint = screenPosition;
+                _lastScreenSampleTime = now;
             }
 
             Vector3 worldPoint = ScreenToInkWorldPoint(screenPosition);
@@ -481,11 +499,16 @@ namespace Game.Combat
 
         private void EndStroke(Vector2 screenPosition)
         {
-            float screenStep = Vector2.Distance(_lastScreenPoint, screenPosition);
+            Vector2 screenDelta = screenPosition - _lastScreenPoint;
+            float screenStep = screenDelta.magnitude;
             if (screenStep > 0.01f)
             {
+                float now = Time.unscaledTime;
+                float dt = Mathf.Max(0.004f, now - _lastScreenSampleTime);
+                inkSplatterEffect?.TrySpawnFlickSplatter(screenPosition, screenDelta / dt);
                 _currentStrokeScreenLength += screenStep;
                 _lastScreenPoint = screenPosition;
+                _lastScreenSampleTime = now;
             }
 
             Vector3 worldPoint = ScreenToInkWorldPoint(screenPosition);

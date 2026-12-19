@@ -1,0 +1,18 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ff13310669b4a4246953d8a7e7803bf7, type: 3}
+  m_Name: Relic_MurekkepZirhi
+  m_EditorClassIdentifier: Assembly-CSharp::Game.Relics.RelicData
+  id: 0
+  displayName: "M\xFCrekkep Z\u0131rh\u0131"
+  description: "Her sava\u015F\u0131n ba\u015F\u0131nda +12 Kalkan kazan\u0131rs\u0131n."
+  icon: {fileID: 21300000, guid: 62e4a9bf54ec7df45ae4aea678842567, type: 3}

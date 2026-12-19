@@ -14,6 +14,7 @@ namespace Game.UI
         private static readonly Color HurtColor = new Color(168f / 255f, 40f / 255f, 40f / 255f, 1f);   // #A82828
         private static readonly Color BlockColor = new Color(58f / 255f, 110f / 255f, 152f / 255f, 1f); // #3A6E98
         private static readonly Color HealColor = new Color(58f / 255f, 168f / 255f, 104f / 255f, 1f);  // #3AA868
+        private static readonly Color GoldColor = new Color(212f / 255f, 163f / 255f, 89f / 255f, 1f);  // #D4A359
 
         [Header("Procedural Pixel Vignette Texture")]
         [SerializeField] private int texWidth = 54;
@@ -58,6 +59,11 @@ namespace Game.UI
         public void FlashHeal()
         {
             PlayFlash(HealColor, 0.25f, 0.24f);
+        }
+
+        public void FlashPerfectGold()
+        {
+            PlayFlash(GoldColor, 0.28f, 0.22f);
         }
 
         public void ClearImmediate()

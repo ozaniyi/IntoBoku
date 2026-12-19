@@ -1,4 +1,5 @@
 using Game.Audio;
+using Game.Feedback;
 using Game.Recognition;
 using Game.UI;
 using UnityEngine;
@@ -26,6 +27,7 @@ namespace Game.Combat
         [SerializeField] private FloatingTextManager floatingTextManager;
         [SerializeField] private SpellVfxController spellVfxController;
         [SerializeField] private ScreenVignetteFlash screenVignette;
+        [SerializeField] private InkSplatterEffect inkSplatterEffect;
         [SerializeField] private ProceduralSfxManager sfxManager;
         [SerializeField] private ParticleSystem pixelBurstParticles;
 
@@ -55,6 +57,7 @@ namespace Game.Combat
             if (floatingTextManager == null) floatingTextManager = FindFirstObjectByType<FloatingTextManager>(FindObjectsInactive.Include);
             if (spellVfxController == null) spellVfxController = FindFirstObjectByType<SpellVfxController>(FindObjectsInactive.Include);
             if (screenVignette == null) screenVignette = FindFirstObjectByType<ScreenVignetteFlash>(FindObjectsInactive.Include);
+            if (inkSplatterEffect == null) inkSplatterEffect = FindFirstObjectByType<InkSplatterEffect>(FindObjectsInactive.Include);
             if (sfxManager == null) sfxManager = FindFirstObjectByType<ProceduralSfxManager>();
 
             CaptureCameraOrigin();
@@ -66,7 +69,9 @@ namespace Game.Combat
             if (combatController != null)
             {
                 combatController.OnSpellResolved += HandleSpellResolved;
+                combatController.OnSpellCastDetailed += HandleSpellCastDetailed;
                 combatController.OnPlayerBlockedAttack += HandlePlayerBlocked;
+                combatController.OnRelicCustomFeedback += HandleRelicCustomFeedback;
                 combatController.OnPlayerDamaged += HandlePlayerDamaged;
                 combatController.OnPlayerHealed += HandlePlayerHealed;
                 combatController.OnCombatEnded += HandleCombatEnded;
@@ -77,6 +82,10 @@ namespace Game.Combat
             {
                 enemy.OnDamaged += HandleEnemyDamaged;
                 enemy.OnAttackTriggered += HandleEnemyAttackTriggered;
+                enemy.OnRitualPerformed += HandleEnemyRitualPerformed;
+                enemy.OnIronShieldPerformed += HandleEnemyIronShieldPerformed;
+                enemy.OnShieldAbsorbed += HandleEnemyShieldAbsorbed;
+                enemy.OnSecondPhaseEntered += HandleEnemySecondPhaseEntered;
                 enemy.OnDied += HandleEnemyDied;
             }
 
@@ -96,7 +105,9 @@ namespace Game.Combat
             if (combatController != null)
             {
                 combatController.OnSpellResolved -= HandleSpellResolved;
+                combatController.OnSpellCastDetailed -= HandleSpellCastDetailed;
                 combatController.OnPlayerBlockedAttack -= HandlePlayerBlocked;
+                combatController.OnRelicCustomFeedback -= HandleRelicCustomFeedback;
                 combatController.OnPlayerDamaged -= HandlePlayerDamaged;
                 combatController.OnPlayerHealed -= HandlePlayerHealed;
                 combatController.OnCombatEnded -= HandleCombatEnded;
@@ -107,6 +118,10 @@ namespace Game.Combat
             {
                 enemy.OnDamaged -= HandleEnemyDamaged;
                 enemy.OnAttackTriggered -= HandleEnemyAttackTriggered;
+                enemy.OnRitualPerformed -= HandleEnemyRitualPerformed;
+                enemy.OnIronShieldPerformed -= HandleEnemyIronShieldPerformed;
+                enemy.OnShieldAbsorbed -= HandleEnemyShieldAbsorbed;
+                enemy.OnSecondPhaseEntered -= HandleEnemySecondPhaseEntered;
                 enemy.OnDied -= HandleEnemyDied;
             }
 
@@ -139,7 +154,14 @@ namespace Game.Combat
 
             TriggerKanjiStamp(spell.kanjiSymbol);
             spellVfxController?.PlaySpellVfx(spell);
-            sfxManager?.PlaySpellCast(spell.spellType);
+            if (AudioManager.Instance != null)
+            {
+                AudioManager.Instance.PlaySpell(spell);
+            }
+            else
+            {
+                sfxManager?.PlaySpellCast(spell.spellType);
+            }
 
             Vector3 burstPos = GetBurstPositionForSpell(spell.spellType);
             Color burstColor = GetParticleColorForSpell(spell);
@@ -175,6 +197,28 @@ namespace Game.Combat
             }
         }
 
+        private void HandleSpellCastDetailed(SpellData spell, float score, bool isPerfect, int currentCombo)
+        {
+            Vector2 burstScreenPos = drawingPad != null ? drawingPad.LastStrokeScreenPosition : Vector2.zero;
+            inkSplatterEffect?.SpawnSpellBurst(burstScreenPos, isPerfect);
+
+            if (isPerfect)
+            {
+                floatingTextManager?.ShowPerfectDraw();
+                screenVignette?.FlashPerfectGold();
+                AudioManager.Instance?.PlayPerfectDraw();
+                HapticManager.Instance?.Perfect();
+            }
+            else if (spell != null && spell.spellType == SpellType.Execute)
+            {
+                HapticManager.Instance?.Heavy();
+            }
+            else
+            {
+                HapticManager.Instance?.Light();
+            }
+        }
+
         private void HandleEnemyDamaged(int effectiveDamage, bool isPoisonDot, bool wasArmored)
         {
             bool isHeavyOrExecute = !isPoisonDot && effectiveDamage >= 45;
@@ -191,11 +235,42 @@ namespace Game.Combat
 
             enemy?.TriggerRecoil(isHeavyOrExecute ? 0.45f : 0.30f, 0.14f);
             sfxManager?.PlayEnemyHit(wasArmored);
+            HapticManager.Instance?.Medium();
         }
 
         private void HandleEnemyAttackTriggered(int damage)
         {
             enemy?.TriggerAttackLunge(0.90f, 0.22f);
+        }
+
+        private void HandleEnemyRitualPerformed(int shieldAmount, int healAmount)
+        {
+            floatingTextManager?.ShowEnemyRitual(shieldAmount, healAmount);
+            AudioManager.Instance?.PlayEnemyRitual();
+            if (enemy != null)
+            {
+                EmitPixelBurst(enemy.transform.position, new Color(0.831f, 0.639f, 0.349f, 1f), 14);
+            }
+        }
+
+        private void HandleEnemySecondPhaseEntered(string announcement)
+        {
+            floatingTextManager?.ShowBossPhaseTwo(announcement);
+            TriggerCameraShake(0.45f, 0.26f);
+            screenVignette?.FlashPlayerHurt();
+            if (AudioManager.Instance != null)
+            {
+                AudioManager.Instance.PlayBossPhase2();
+            }
+            else
+            {
+                sfxManager?.PlaySpellCast(SpellType.Execute);
+            }
+            HapticManager.Instance?.Heavy();
+            if (enemy != null)
+            {
+                EmitPixelBurst(enemy.transform.position, new Color(0.702f, 0.149f, 0.118f, 1f), 28);
+            }
         }
 
         private void HandleEnemyDied()
@@ -207,12 +282,36 @@ namespace Game.Combat
             }
         }
 
+        private void HandleEnemyIronShieldPerformed(int shieldGain)
+        {
+            AudioManager.Instance?.PlaySpellByType(SpellType.Shield);
+            HapticManager.Instance?.Light();
+            floatingTextManager?.ShowRelicFeedback($"DEMİR KALKAN +{shieldGain}", new Color(0.831f, 0.639f, 0.349f, 1f));
+        }
+
+        private void HandleEnemyShieldAbsorbed(int absorbed, bool shieldBroken)
+        {
+            AudioManager.Instance?.PlayShieldBlock();
+            HapticManager.Instance?.Medium();
+            string msg = shieldBroken ? "KALKAN KIRILDI!" : $"BLOKLANDI (-{absorbed})";
+            Color col = shieldBroken
+                ? new Color(0.831f, 0.639f, 0.349f, 1f) // #D4A359 gold break
+                : new Color(0.76f, 0.80f, 0.86f, 1f);   // metallic iron-silver
+            floatingTextManager?.ShowRelicFeedback(msg, col);
+        }
+
+        private void HandleRelicCustomFeedback(string message, Color color)
+        {
+            floatingTextManager?.ShowRelicFeedback(message, color);
+        }
+
         private void HandlePlayerBlocked()
         {
             floatingTextManager?.ShowPlayerBlocked();
             screenVignette?.FlashShieldBlock();
             TriggerCameraShake(0.15f, 0.09f);
             sfxManager?.PlayShieldBlock();
+            HapticManager.Instance?.Medium();
             EmitPixelBurst(new Vector3(0f, 4.5f, 0f), new Color(0.24f, 0.56f, 0.78f, 1f), 14);
         }
 
@@ -221,6 +320,7 @@ namespace Game.Combat
             floatingTextManager?.ShowPlayerDamage(damage);
             screenVignette?.FlashPlayerHurt();
             sfxManager?.PlayPlayerHurt();
+            HapticManager.Instance?.Heavy();
             TriggerCameraShake(0.38f, 0.18f);
         }
 
@@ -249,6 +349,7 @@ namespace Game.Combat
             RestoreCameraPosition();
             spellVfxController?.ClearAll();
             screenVignette?.ClearImmediate();
+            inkSplatterEffect?.ClearAll();
 
             if (finalState == CombatState.Victory)
             {
@@ -266,6 +367,7 @@ namespace Game.Combat
             floatingTextManager?.ClearAll();
             spellVfxController?.ClearAll();
             screenVignette?.ClearImmediate();
+            inkSplatterEffect?.ClearAll();
 
             if (kanjiStampText != null)
             {

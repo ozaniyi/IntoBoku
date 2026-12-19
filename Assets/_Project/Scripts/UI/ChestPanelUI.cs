@@ -142,7 +142,48 @@ namespace Game.UI
 
             if (rewardDescriptionText != null)
             {
-                rewardDescriptionText.text = $"Sandıktan can iksiri çıktı!\nMevcut canın +{healAmount} HP yenilenir.";
+                rewardDescriptionText.text = $"+{healAmount} HP yenilendi!\nSandıktan şifa iksiri çıktı.";
+            }
+
+            if (claimButtonLabel != null)
+            {
+                claimButtonLabel.text = "Al ve Devam Et";
+            }
+        }
+
+        public void ShowFallbackMaxHpReward(int maxHpBonus, Action onClaimed)
+        {
+            _onClaimed = onClaimed;
+            SetVisible(true);
+            chestAnimator?.ResetToClosed();
+
+            if (headerTitleText != null)
+            {
+                headerTitleText.text = "Sandık Ödülü";
+            }
+
+            if (rewardIconImage != null)
+            {
+                rewardIconImage.gameObject.SetActive(false);
+            }
+
+            if (bigSymbolText != null)
+            {
+                bigSymbolText.gameObject.SetActive(true);
+                bigSymbolText.font = _uiFont;
+                bigSymbolText.fontSize = 84;
+                bigSymbolText.color = healSymbolColor;
+                bigSymbolText.text = $"+{maxHpBonus} MAX HP";
+            }
+
+            if (rewardNameText != null)
+            {
+                rewardNameText.text = $"+{maxHpBonus} Maksimum Can!";
+            }
+
+            if (rewardDescriptionText != null)
+            {
+                rewardDescriptionText.text = $"Tüm büyüler açık ve canın dolu!\nMaksimum canın kalıcı olarak +{maxHpBonus} artar.";
             }
 
             if (claimButtonLabel != null)

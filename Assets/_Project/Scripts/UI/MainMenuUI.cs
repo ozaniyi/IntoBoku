@@ -1,5 +1,7 @@
 using System;
 using Game.Audio;
+using Game.Feedback;
+using Game.Run;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -17,6 +19,14 @@ namespace Game.UI
         [SerializeField] private Button dojoButton;
         [SerializeField] private Button codexButton;
         [SerializeField] private Button quitButton;
+        [SerializeField] private Text careerRecordsText;
+
+        [Header("Ascension (Mürekkep Laneti) Selector")]
+        [SerializeField] private GameObject ascensionSelectorRoot;
+        [SerializeField] private Button ascensionPrevButton;
+        [SerializeField] private Button ascensionNextButton;
+        [SerializeField] private Text ascensionLevelText;
+        [SerializeField] private Text ascensionSummaryText;
 
         private Action _onPlayClicked;
         private Action _onDojoClicked;
@@ -27,12 +37,23 @@ namespace Game.UI
             TryApplyKanjiFont();
         }
 
+        private void Start()
+        {
+            RefreshAscensionSelector();
+            RefreshCareerRecordsBanner();
+        }
+
         private void OnEnable()
         {
             if (playButton != null) playButton.onClick.AddListener(HandlePlayClicked);
             if (dojoButton != null) dojoButton.onClick.AddListener(HandleDojoClicked);
             if (codexButton != null) codexButton.onClick.AddListener(HandleCodexClicked);
             if (quitButton != null) quitButton.onClick.AddListener(HandleQuitClicked);
+            if (ascensionPrevButton != null) ascensionPrevButton.onClick.AddListener(HandleAscensionPrevClicked);
+            if (ascensionNextButton != null) ascensionNextButton.onClick.AddListener(HandleAscensionNextClicked);
+
+            RefreshAscensionSelector();
+            RefreshCareerRecordsBanner();
         }
 
         private void OnDisable()
@@ -41,6 +62,8 @@ namespace Game.UI
             if (dojoButton != null) dojoButton.onClick.RemoveListener(HandleDojoClicked);
             if (codexButton != null) codexButton.onClick.RemoveListener(HandleCodexClicked);
             if (quitButton != null) quitButton.onClick.RemoveListener(HandleQuitClicked);
+            if (ascensionPrevButton != null) ascensionPrevButton.onClick.RemoveListener(HandleAscensionPrevClicked);
+            if (ascensionNextButton != null) ascensionNextButton.onClick.RemoveListener(HandleAscensionNextClicked);
         }
 
         public void Show(Action onPlayClicked, Action onCodexClicked, Action onDojoClicked = null)
@@ -57,6 +80,77 @@ namespace Game.UI
             {
                 gameObject.SetActive(true);
             }
+
+            RefreshAscensionSelector();
+            RefreshCareerRecordsBanner();
+        }
+
+        public void RefreshAscensionSelector()
+        {
+            if (ascensionSelectorRoot == null)
+            {
+                return;
+            }
+
+            int maxUnlocked = RunStatsTracker.MaxAscensionUnlocked;
+            if (maxUnlocked <= 0)
+            {
+                ascensionSelectorRoot.SetActive(false);
+                return;
+            }
+
+            ascensionSelectorRoot.SetActive(true);
+            CanvasGroup cg = ascensionSelectorRoot.GetComponent<CanvasGroup>();
+            if (cg != null)
+            {
+                cg.alpha = 1f;
+                cg.interactable = true;
+                cg.blocksRaycasts = true;
+            }
+            int selected = RunStatsTracker.SelectedAscension;
+
+            if (ascensionLevelText != null)
+            {
+                ascensionLevelText.text = RunStatsTracker.GetAscensionName(selected);
+                ascensionLevelText.color = selected > 0
+                    ? new Color(0.702f, 0.149f, 0.118f, 1f) // #B3261E crimson for active curse
+                    : SumiUiStyle.DeepInk;
+            }
+
+            if (ascensionSummaryText != null)
+            {
+                ascensionSummaryText.text = RunStatsTracker.GetAscensionSummary(selected);
+            }
+
+            if (ascensionPrevButton != null)
+            {
+                ascensionPrevButton.interactable = selected > 0;
+            }
+
+            if (ascensionNextButton != null)
+            {
+                ascensionNextButton.interactable = selected < maxUnlocked;
+            }
+        }
+
+        public void RefreshCareerRecordsBanner()
+        {
+            if (careerRecordsText == null)
+            {
+                return;
+            }
+
+            int totalRuns = RunStatsTracker.CareerTotalRuns;
+            if (totalRuns <= 0)
+            {
+                careerRecordsText.gameObject.SetActive(false);
+                return;
+            }
+
+            careerRecordsText.gameObject.SetActive(true);
+            int maxAsc = RunStatsTracker.MaxAscensionUnlocked;
+            string ascPart = maxAsc > 0 ? $"  •  En Yüksek Lanet: {RunStatsTracker.GetAscensionRoman(maxAsc)}" : string.Empty;
+            careerRecordsText.text = $"Zafer: {RunStatsTracker.CareerTotalVictories}  •  En İyi Kat: {RunStatsTracker.CareerBestFloor}  •  Rekor Akış: x{RunStatsTracker.CareerBestCombo}{ascPart}";
         }
 
         public void Hide()
@@ -87,6 +181,31 @@ namespace Game.UI
         {
             ProceduralSfxManager.PlayUiClickGlobal();
             _onCodexClicked?.Invoke();
+        }
+
+        private void HandleAscensionPrevClicked()
+        {
+            int cur = RunStatsTracker.SelectedAscension;
+            if (cur > 0)
+            {
+                RunStatsTracker.SelectedAscension = cur - 1;
+                ProceduralSfxManager.PlayUiClickGlobal();
+                HapticManager.Instance?.Light();
+                RefreshAscensionSelector();
+            }
+        }
+
+        private void HandleAscensionNextClicked()
+        {
+            int cur = RunStatsTracker.SelectedAscension;
+            int max = RunStatsTracker.MaxAscensionUnlocked;
+            if (cur < max)
+            {
+                RunStatsTracker.SelectedAscension = cur + 1;
+                ProceduralSfxManager.PlayUiClickGlobal();
+                HapticManager.Instance?.Light();
+                RefreshAscensionSelector();
+            }
         }
 
         private void HandleQuitClicked()

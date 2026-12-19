@@ -6,8 +6,11 @@ namespace Game.Map
     public enum MapNodeType
     {
         Combat,
+        Elite,
         Chest,
         Rest,
+        Shrine,
+        Merchant,
         Boss
     }
 }

@@ -131,6 +131,16 @@ namespace Game.UI
             SpawnNormalized(new Vector2(0.61f, 0.91f), $"+{amount} KALKAN", shieldColor, 40, 0.80f, 90f, false);
         }
 
+        public void ShowRelicFeedback(string message, Color color)
+        {
+            if (string.IsNullOrEmpty(message))
+            {
+                return;
+            }
+
+            SpawnNormalized(new Vector2(0.50f, 0.56f), message, color, 42, 0.85f, 85f, false);
+        }
+
         public void ShowPlayerBlocked()
         {
             SpawnNormalized(new Vector2(0.50f, 0.88f), "BLOKLANDI!", shieldColor, 46, 0.80f, 95f, false);
@@ -164,6 +174,23 @@ namespace Game.UI
         public void ShowPadInvalidWarning()
         {
             SpawnNormalized(new Vector2(0.50f, 0.48f), "Tekrar dene", invalidColor, 36, 0.65f, 65f, false);
+        }
+
+        public void ShowBossPhaseTwo(string announcement)
+        {
+            string msg = string.IsNullOrEmpty(announcement) ? "FAZ II: KIZIL ÖFKE" : announcement;
+            SpawnNormalized(new Vector2(0.50f, 0.78f), msg, new Color(0.702f, 0.149f, 0.118f, 1f), 50, 1.30f, 75f, false);
+        }
+
+        public void ShowEnemyRitual(int shieldAmount, int healAmount)
+        {
+            string msg = $"+{shieldAmount} Kalkan  +{healAmount} HP";
+            SpawnNormalized(new Vector2(0.50f, 0.76f), msg, new Color(0.831f, 0.639f, 0.349f, 1f), 38, 0.95f, 80f, false);
+        }
+
+        public void ShowPerfectDraw()
+        {
+            SpawnNormalized(new Vector2(0.50f, 0.64f), "Mükemmel!", new Color(0.831f, 0.639f, 0.349f, 1f), 46, 0.85f, 75f, false);
         }
 
         public void ClearAll()

@@ -21,11 +21,36 @@ MonoBehaviour:
   hasEnrage: 0
   enrageHpThreshold: 0.5
   enrageSpeedMultiplier: 1.3
+  hasRitualCycle: 0
+  ritualEveryNActions: 2
+  ritualShieldAmount: 14
+  ritualHealAmount: 10
+  hasMultiHitCycle: 0
+  multiHitEveryNActions: 2
+  multiHitCount: 2
+  multiHitDamagePerHit: 7
+  multiHitInterval: 0.22
+  hasIronShieldCycle: 0
+  ironShieldEveryNActions: 2
+  ironShieldAmount: 16
+  ironShieldFollowupHeavyDamage: 17
+  hasSecondPhase: 0
+  secondPhaseHpThreshold: 0.5
+  secondPhaseShieldBonus: 20
+  secondPhaseSpeedMultiplier: 1.2
+  secondPhaseDamageMultiplier: 1.2
+  secondPhaseAnnouncement: "FAZ II: KIZIL \xD6FKE"
   idleFrames:
-  - {fileID: 2428786838189484282, guid: 25add58134622db4787abadf3a9e2d67, type: 3}
-  - {fileID: -661845998070160466, guid: 79a3b4ca7a53b0e428efad3c0b747306, type: 3}
+  - {fileID: 21300000, guid: 25add58134622db4787abadf3a9e2d67, type: 3}
+  - {fileID: 21300000, guid: 79a3b4ca7a53b0e428efad3c0b747306, type: 3}
+  - {fileID: 21300000, guid: 27599bd16fdc230428ab110e16f5a802, type: 3}
   idleFrameRate: 4
-  attackSprite: {fileID: 3800843089773036661, guid: 27599bd16fdc230428ab110e16f5a802, type: 3}
+  attackFrames:
+  - {fileID: 21300000, guid: eb45762c76990294baf103c26c74f326, type: 3}
+  - {fileID: 21300000, guid: f46fbb1ccfe7b3749b60ce663b9a0284, type: 3}
+  - {fileID: 21300000, guid: dc593a1f257e4a644b189922249895fb, type: 3}
+  attackFrameDuration: 0.13
+  attackSprite: {fileID: 21300000, guid: f46fbb1ccfe7b3749b60ce663b9a0284, type: 3}
   hurtSprite: {fileID: 0}
   spriteOffset: {x: 0, y: 0}
   spriteScale: 2

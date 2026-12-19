@@ -230,13 +230,21 @@ namespace Game.Editor
                     EditorUtility.SetDirty(dockUI);
                 }
 
-                // ResultPanel -> UIFrame_1 card + UIFrame_5 primary action button
+                // ResultPanel -> UIFrame_1 card + UIFrame_3 RunStatsBox + UIFrame_5 primary action + UIFrame_2 MainMenu button
                 Transform resultCard = hud.Find("ResultPanel/Card");
                 if (resultCard != null)
                 {
                     SumiUiStyle.ApplySlicedFrame(resultCard.GetComponent<Image>(), frame1, Color.white);
                     StyleText(resultCard.Find("ResultTitleText"), boldFont, SumiUiStyle.DeepInk);
                     StyleButton(resultCard.Find("RestartButton"), frame5, boldFont, SumiUiStyle.ParchmentLight);
+                    StyleButton(resultCard.Find("MainMenuReturnButton"), frame2, boldFont, SumiUiStyle.ParchmentLight);
+
+                    Transform statsBox = resultCard.Find("RunStatsBox");
+                    if (statsBox != null)
+                    {
+                        SumiUiStyle.ApplySlicedFrame(statsBox.GetComponent<Image>(), frame3, Color.white);
+                        StyleText(statsBox.Find("RunStatsText"), regularFont, SumiUiStyle.DeepInk);
+                    }
                 }
 
                 // FloatingTextManager -> PixelifySans-Bold
@@ -249,7 +257,21 @@ namespace Game.Editor
                     EditorUtility.SetDirty(ftm);
                 }
 
-                // CombatHudUI shield inner fill & high-contrast colors
+                Transform combatKoban = hud.Find("CombatKobanBadge");
+                if (combatKoban != null)
+                {
+                    SumiUiStyle.ApplySlicedFrame(combatKoban.GetComponent<Image>(), frame4, Color.white);
+                    StyleText(combatKoban.Find("KobanText"), boldFont, new Color(0.831f, 0.639f, 0.349f, 1f)); // #D4A359 gold
+                }
+
+                // CombatHudUI shield inner fill, FlowComboBadge & high-contrast colors
+                Transform flowBadgeTr = hud.Find("FlowComboBadge");
+                if (flowBadgeTr != null)
+                {
+                    SumiUiStyle.ApplySlicedFrame(flowBadgeTr.GetComponent<Image>(), frame2, Color.white);
+                    StyleText(flowBadgeTr.Find("Label"), boldFont, SumiUiStyle.ParchmentLight);
+                }
+
                 CombatHudUI hudUI = hudGo.GetComponent<CombatHudUI>();
                 if (hudUI != null)
                 {
@@ -259,6 +281,8 @@ namespace Game.Editor
                     hSO.FindProperty("shieldActiveColor").colorValue = new Color(0.227f, 0.431f, 0.596f, 1f);       // #3A6E98
                     hSO.FindProperty("shieldTextInactiveColor").colorValue = new Color(0.722f, 0.682f, 0.604f, 1f); // #B8AE9A
                     hSO.FindProperty("shieldTextActiveColor").colorValue = SumiUiStyle.ParchmentLight;              // #F4ECD8
+                    hSO.FindProperty("comboDarkFrameSprite").objectReferenceValue = frame2;
+                    hSO.FindProperty("comboCrimsonFrameSprite").objectReferenceValue = frame5;
                     hSO.ApplyModifiedPropertiesWithoutUndo();
                     EditorUtility.SetDirty(hudUI);
                 }
@@ -323,6 +347,7 @@ namespace Game.Editor
 
                     StyleText(mapPanel.Find("TopStatusBar/HpStatusText"), boldFont, SumiUiStyle.ParchmentLight);
                     StyleText(mapPanel.Find("TopStatusBar/FloorStatusText"), boldFont, SumiUiStyle.ParchmentLight);
+                    StyleText(mapPanel.Find("TopStatusBar/MapKobanBadge/KobanText"), boldFont, new Color(0.831f, 0.639f, 0.349f, 1f)); // #D4A359 gold
 
                     MapUI mapUI = mapPanel.GetComponent<MapUI>();
                     if (mapUI != null)
@@ -333,25 +358,30 @@ namespace Game.Editor
                         mSO.FindProperty("boldFont").objectReferenceValue = boldFont;
 
                         Sprite mIcon1 = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/_Project/Art/UI/Map/MapIcon_1.png");
-                        Sprite mIcon2 = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/_Project/Art/UI/Map/MapIcon_2.png");
+                        Sprite mIconElite = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/_Project/Art/UI/Map/MapIcon_Elite.png");
+                        if (mIconElite == null) mIconElite = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/_Project/Art/UI/Map/MapIcon_2.png");
                         Sprite mIcon3 = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/_Project/Art/UI/Map/MapIcon_3.png");
                         Sprite mIcon4 = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/_Project/Art/UI/Map/MapIcon_4.png");
                         Sprite mIcon5 = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/_Project/Art/UI/Map/MapIcon_5.png");
                         Sprite mIcon6 = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/_Project/Art/UI/Map/MapIcon_6.png");
+                        Sprite mIconShrine = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/_Project/Art/UI/Map/MapIcon_Shrine.png");
+                        Sprite mIconMerchant = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/_Project/Art/UI/Map/MapIcon_Merchant.png");
 
                         if (mIcon1 != null) mSO.FindProperty("combatIcon").objectReferenceValue = mIcon1;
-                        if (mIcon2 != null) mSO.FindProperty("eliteIcon").objectReferenceValue = mIcon2;
+                        if (mIconElite != null) mSO.FindProperty("eliteIcon").objectReferenceValue = mIconElite;
                         if (mIcon3 != null) mSO.FindProperty("restIcon").objectReferenceValue = mIcon3;
                         if (mIcon4 != null) mSO.FindProperty("chestIcon").objectReferenceValue = mIcon4;
                         if (mIcon5 != null) mSO.FindProperty("bossIcon").objectReferenceValue = mIcon5;
                         if (mIcon6 != null) mSO.FindProperty("completedHankoIcon").objectReferenceValue = mIcon6;
+                        if (mIconShrine != null) mSO.FindProperty("shrineIcon").objectReferenceValue = mIconShrine;
+                        if (mIconMerchant != null) mSO.FindProperty("merchantIcon").objectReferenceValue = mIconMerchant;
 
                         mSO.ApplyModifiedPropertiesWithoutUndo();
                         EditorUtility.SetDirty(mapUI);
                     }
                 }
 
-                // MainMenuPanel -> UIFrame_5 Play, UIFrame_2 Dojo & Codex & Quit
+                // MainMenuPanel -> UIFrame_5 Play, UIFrame_2 Dojo & Codex & Quit & AudioMute
                 Transform mm = run.Find("MainMenuPanel");
                 if (mm != null)
                 {
@@ -360,6 +390,17 @@ namespace Game.Editor
                     StyleButton(mm.Find("DojoButton"), frame2, boldFont, SumiUiStyle.ParchmentLight);
                     StyleButton(mm.Find("CodexButton"), frame2, boldFont, SumiUiStyle.ParchmentLight);
                     StyleButton(mm.Find("QuitButton"), frame2, boldFont, SumiUiStyle.ParchmentLight);
+                    StyleButton(mm.Find("AudioMuteButton"), frame2, boldFont, SumiUiStyle.ParchmentLight);
+                    StyleText(mm.Find("CareerRecordsText"), regularFont, SumiUiStyle.DeepInk);
+
+                    Transform ascRoot = mm.Find("AscensionSelector");
+                    if (ascRoot != null)
+                    {
+                        StyleButton(ascRoot.Find("ControlsRow/PrevButton"), frame2, boldFont, SumiUiStyle.ParchmentLight);
+                        StyleButton(ascRoot.Find("ControlsRow/NextButton"), frame2, boldFont, SumiUiStyle.ParchmentLight);
+                        StyleText(ascRoot.Find("ControlsRow/LevelText"), boldFont, SumiUiStyle.DeepInk);
+                        StyleText(ascRoot.Find("SummaryText"), regularFont, SumiUiStyle.DeepInk);
+                    }
                 }
 
                 // DojoPanel -> Sumi-e TopBar (UIFrame_2 buttons, DeepInk arena feedback)
@@ -424,6 +465,158 @@ namespace Game.Editor
                     EditorUtility.SetDirty(dojoCtrl);
                 }
 
+                // RelicDraftPanel -> UIFrame_1 modal card + PixelifySans title + RelicDraftUI sprite/font refs
+                Transform relicDraft = run.Find("RelicDraftPanel");
+                if (relicDraft != null)
+                {
+                    Transform draftCard = relicDraft.Find("DraftCard");
+                    if (draftCard != null)
+                    {
+                        SumiUiStyle.ApplySlicedFrame(draftCard.GetComponent<Image>(), frame1, Color.white);
+                        StyleText(draftCard.Find("TitleText"), boldFont, SumiUiStyle.DeepInk);
+                    }
+
+                    RelicDraftUI draftUI = relicDraft.GetComponent<RelicDraftUI>();
+                    if (draftUI != null)
+                    {
+                        var rdSO = new SerializedObject(draftUI);
+                        rdSO.FindProperty("cardFrameSprite").objectReferenceValue = frame3;
+                        rdSO.FindProperty("cardPressedSprite").objectReferenceValue = frame5;
+                        rdSO.FindProperty("boldFont").objectReferenceValue = boldFont;
+                        rdSO.FindProperty("regularFont").objectReferenceValue = regularFont;
+                        rdSO.ApplyModifiedPropertiesWithoutUndo();
+                        EditorUtility.SetDirty(draftUI);
+                    }
+                }
+
+                // ShrineEventPanel -> UIFrame_1 card, UIFrame_5 Risk & Return buttons, UIFrame_2 Safe button
+                Transform shrinePanel = run.Find("ShrineEventPanel");
+                if (shrinePanel != null)
+                {
+                    Transform sCard = shrinePanel.Find("ShrineCard");
+                    if (sCard != null)
+                    {
+                        SumiUiStyle.ApplySlicedFrame(sCard.GetComponent<Image>(), frame1, Color.white);
+                        StyleText(sCard.Find("TitleText"), boldFont, SumiUiStyle.DeepInk);
+                        StyleText(sCard.Find("DescriptionText"), regularFont, SumiUiStyle.DeepInk);
+                        StyleText(sCard.Find("HpStatusText"), boldFont, SumiUiStyle.DeepInk);
+
+                        Transform choices = sCard.Find("ChoicesGroup");
+                        if (choices != null)
+                        {
+                            StyleButton(choices.Find("OptionAButton"), frame5, boldFont, SumiUiStyle.ParchmentLight);
+                            StyleButton(choices.Find("OptionBButton"), frame2, boldFont, SumiUiStyle.ParchmentLight);
+                            StyleButton(choices.Find("OptionCButton"), frame3, boldFont, SumiUiStyle.DeepInk);
+                        }
+
+                        Transform outcome = sCard.Find("OutcomeGroup");
+                        if (outcome != null)
+                        {
+                            StyleText(outcome.Find("OutcomeText"), boldFont, SumiUiStyle.DeepInk);
+                            StyleButton(outcome.Find("ReturnToMapButton"), frame5, boldFont, SumiUiStyle.ParchmentLight);
+                        }
+                    }
+                }
+
+                // CampfirePanel -> UIFrame_1 card, UIFrame_3 options (UIFrame_5 pressed), UIFrame_5 Return button
+                Transform campfirePanel = run.Find("CampfirePanel");
+                if (campfirePanel != null)
+                {
+                    Transform cfCard = campfirePanel.Find("CampfireCard");
+                    if (cfCard != null)
+                    {
+                        SumiUiStyle.ApplySlicedFrame(cfCard.GetComponent<Image>(), frame1, Color.white);
+                        StyleText(cfCard.Find("TitleText"), boldFont, SumiUiStyle.DeepInk);
+                        StyleText(cfCard.Find("StatusText"), regularFont, SumiUiStyle.DeepInk);
+
+                        Transform choices = cfCard.Find("ChoicesGroup");
+                        if (choices != null)
+                        {
+                            StyleButton(choices.Find("RestButton"), frame3, boldFont, SumiUiStyle.DeepInk);
+                            StyleButton(choices.Find("SharpenButton"), frame3, boldFont, SumiUiStyle.DeepInk);
+                        }
+
+                        Transform outcome = cfCard.Find("OutcomeGroup");
+                        if (outcome != null)
+                        {
+                            StyleText(outcome.Find("OutcomeText"), boldFont, SumiUiStyle.DeepInk);
+                            StyleButton(outcome.Find("ReturnToMapButton"), frame5, boldFont, SumiUiStyle.ParchmentLight);
+                        }
+                    }
+
+                    CampfireUI cfUI = campfirePanel.GetComponent<CampfireUI>();
+                    if (cfUI != null)
+                    {
+                        var cfSO = new SerializedObject(cfUI);
+                        cfSO.FindProperty("optionNormalSprite").objectReferenceValue = frame3;
+                        cfSO.FindProperty("optionPressedSprite").objectReferenceValue = frame5;
+                        cfSO.ApplyModifiedPropertiesWithoutUndo();
+                        EditorUtility.SetDirty(cfUI);
+                    }
+                }
+
+                // MerchantPanel -> UIFrame_1 card, UIFrame_3 shop slots, UIFrame_2/4 buy buttons, UIFrame_5 Return button
+                Transform merchantPanel = run.Find("MerchantPanel");
+                if (merchantPanel != null)
+                {
+                    Transform mCard = merchantPanel.Find("MerchantCard");
+                    if (mCard != null)
+                    {
+                        SumiUiStyle.ApplySlicedFrame(mCard.GetComponent<Image>(), frame1, Color.white);
+                        StyleText(mCard.Find("HeaderRow/TitleText"), boldFont, SumiUiStyle.DeepInk);
+                        StyleText(mCard.Find("StatusRow/KobanAmountText"), boldFont, new Color(0.55f, 0.38f, 0.08f, 1f));
+                        StyleText(mCard.Find("StatusRow/HpStatusText"), boldFont, SumiUiStyle.DeepInk);
+
+                        Transform grid = mCard.Find("ShopGrid");
+                        if (grid != null)
+                        {
+                            for (int s = 0; s < 4; s++)
+                            {
+                                Transform slot = grid.Find($"Slot_{s}");
+                                if (slot == null) continue;
+                                SumiUiStyle.ApplySlicedFrame(slot.GetComponent<Image>(), frame3, Color.white);
+                                StyleText(slot.Find("NameText"), boldFont, SumiUiStyle.DeepInk);
+                                StyleText(slot.Find("DescText"), regularFont, SumiUiStyle.DeepInk);
+                                StyleButton(slot.Find("BuyButton"), frame2, boldFont, new Color(0.831f, 0.639f, 0.349f, 1f));
+                            }
+                        }
+
+                        StyleButton(mCard.Find("ReturnToMapButton"), frame5, boldFont, SumiUiStyle.ParchmentLight);
+                    }
+
+                    MerchantUI mUI = merchantPanel.GetComponent<MerchantUI>();
+                    if (mUI != null)
+                    {
+                        var mSO = new SerializedObject(mUI);
+                        mSO.FindProperty("cardFrameSprite").objectReferenceValue = frame3;
+                        mSO.FindProperty("buyButtonNormalSprite").objectReferenceValue = frame2;
+                        mSO.FindProperty("buyButtonDisabledSprite").objectReferenceValue = frame4;
+
+                        Sprite sharpenSp = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/_Project/Art/UI/Kanji/KanjiIcon_1.png");
+                        Sprite healSp = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/_Project/Art/UI/Kanji/KanjiIcon_6.png");
+                        Sprite maxHpSp = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/_Project/Art/UI/Map/MapIcon_3.png");
+                        if (sharpenSp != null) mSO.FindProperty("sharpenIconSprite").objectReferenceValue = sharpenSp;
+                        if (healSp != null) mSO.FindProperty("healPotionIconSprite").objectReferenceValue = healSp;
+                        if (maxHpSp != null) mSO.FindProperty("maxHpFallbackIconSprite").objectReferenceValue = maxHpSp;
+
+                        mSO.ApplyModifiedPropertiesWithoutUndo();
+                        EditorUtility.SetDirty(mUI);
+                    }
+                }
+
+                // RelicHudBar -> UIFrame_1 tooltip + PixelifySans title/desc
+                Transform relicHud = run.Find("RelicHudBar");
+                if (relicHud != null)
+                {
+                    Transform tip = relicHud.Find("TooltipBox");
+                    if (tip != null)
+                    {
+                        SumiUiStyle.ApplySlicedFrame(tip.GetComponent<Image>(), frame1, Color.white);
+                        StyleText(tip.Find("TooltipTitle"), boldFont, SumiUiStyle.DeepInk);
+                        StyleText(tip.Find("TooltipDescription"), regularFont, SumiUiStyle.DeepInk);
+                    }
+                }
+
                 // PauseToggleButton (||) -> UIFrame_2
                 StyleButton(run.Find("PauseToggleButton"), frame2, boldFont, SumiUiStyle.ParchmentLight);
 
@@ -442,6 +635,8 @@ namespace Game.Editor
                         StyleText(cardFill.Find("SfxVolumeLabel"), regularFont, SumiUiStyle.DeepInk);
                         StyleButton(cardFill.Find("ResumeButton"), frame5, boldFont, SumiUiStyle.ParchmentLight);
                         StyleButton(cardFill.Find("CodexButton"), frame2, boldFont, SumiUiStyle.ParchmentLight);
+                        StyleButton(cardFill.Find("AudioMuteButton"), frame2, boldFont, SumiUiStyle.ParchmentLight);
+                        StyleButton(cardFill.Find("HapticsToggleButton"), frame2, boldFont, SumiUiStyle.ParchmentLight);
                         StyleButton(cardFill.Find("MainMenuButton"), frame2, boldFont, SumiUiStyle.ParchmentLight);
                     }
                 }

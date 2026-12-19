@@ -25,9 +25,11 @@ namespace Game.UI
         [SerializeField] private Text floorStatusText;
 
         [Header("Map Graph Layers")]
+        [SerializeField] private ScrollRect mapScrollRect;
         [SerializeField] private RectTransform mapContainer;
         [SerializeField] private RectTransform linesLayer;
         [SerializeField] private RectTransform nodesLayer;
+        [SerializeField] private float rowVerticalSpacing = 245f;
         [SerializeField] private Sprite pixelSprite;
         [SerializeField] private Sprite nodeCardFrameSprite;   // UIFrame_3
         [SerializeField] private Sprite bossCardFrameSprite;   // UIFrame_5
@@ -40,6 +42,8 @@ namespace Game.UI
         [SerializeField] private Sprite chestIcon;             // MapIcon_4
         [SerializeField] private Sprite bossIcon;              // MapIcon_5
         [SerializeField] private Sprite completedHankoIcon;    // MapIcon_6
+        [SerializeField] private Sprite shrineIcon;            // MapIcon_Shrine
+        [SerializeField] private Sprite merchantIcon;          // MapIcon_Merchant
 
         [Header("Sumi-e Path Palette")]
         [SerializeField] private Color pathVisitedColor = new Color(24f / 255f, 20f / 255f, 28f / 255f, 0.92f);  // #18141C
@@ -89,7 +93,8 @@ namespace Game.UI
             int maxHp,
             IReadOnlyList<SpellData> unlockedSpells,
             Func<MapNode, bool> isSelectablePredicate,
-            Action<int> onNodeSelected)
+            Action<int> onNodeSelected,
+            int ascensionLevel = 0)
         {
             if (panelRoot != null)
             {
@@ -100,8 +105,9 @@ namespace Game.UI
                 gameObject.SetActive(true);
             }
 
-            UpdateTopStatusBar(nodes, currentNodeId, currentHp, maxHp, unlockedSpells);
+            UpdateTopStatusBar(nodes, currentNodeId, currentHp, maxHp, unlockedSpells, ascensionLevel);
             RebuildGraph(nodes, currentNodeId, isSelectablePredicate, onNodeSelected);
+            FocusActiveFloorInScrollRect(nodes, currentNodeId);
         }
 
         public void Hide()
@@ -121,7 +127,8 @@ namespace Game.UI
             int currentNodeId,
             int currentHp,
             int maxHp,
-            IReadOnlyList<SpellData> unlockedSpells)
+            IReadOnlyList<SpellData> unlockedSpells,
+            int ascensionLevel)
         {
             if (hpStatusText != null)
             {
@@ -166,7 +173,10 @@ namespace Game.UI
                     }
                 }
 
-                floorStatusText.text = $"Kat: {floor}/{MapGenerator.TotalRows}";
+                floorStatusText.supportRichText = true;
+                floorStatusText.text = ascensionLevel > 0
+                    ? $"Kat: {floor}/{MapGenerator.TotalRows} <color=#D4A359>• L{ascensionLevel}</color>"
+                    : $"Kat: {floor}/{MapGenerator.TotalRows}";
             }
         }
 
@@ -184,9 +194,24 @@ namespace Game.UI
             }
 
             Canvas.ForceUpdateCanvases();
+
+            // Size mapContainer height cleanly for 9 scrollable floors so touch targets never squish
+            float viewportHeight = 1480f;
+            if (mapScrollRect != null && mapScrollRect.viewport != null && mapScrollRect.viewport.rect.height > 10f)
+            {
+                viewportHeight = mapScrollRect.viewport.rect.height;
+            }
+
+            float targetHeight = Mathf.Max(viewportHeight, (MapGenerator.TotalRows - 1) * rowVerticalSpacing + 340f);
+            if (mapScrollRect != null)
+            {
+                mapContainer.sizeDelta = new Vector2(mapContainer.sizeDelta.x, targetHeight);
+                Canvas.ForceUpdateCanvases();
+            }
+
             Rect rect = mapContainer.rect;
             float width = rect.width > 10f ? rect.width : 980f;
-            float height = rect.height > 10f ? rect.height : 1520f;
+            float height = rect.height > 10f ? rect.height : targetHeight;
 
             int[] rowCounts = new int[MapGenerator.TotalRows];
             for (int i = 0; i < nodes.Count; i++)
@@ -206,7 +231,7 @@ namespace Game.UI
                 int r = Mathf.Clamp(node.row, 0, MapGenerator.TotalRows - 1);
                 int countInRow = Mathf.Max(1, rowCounts[r]);
 
-                float normY = Mathf.Lerp(0.09f, 0.90f, (float)r / (MapGenerator.TotalRows - 1));
+                float normY = Mathf.Lerp(0.06f, 0.94f, (float)r / (MapGenerator.TotalRows - 1));
                 float normX;
                 if (countInRow == 1)
                 {
@@ -330,6 +355,31 @@ namespace Game.UI
             }
         }
 
+        private void FocusActiveFloorInScrollRect(IReadOnlyList<MapNode> nodes, int currentNodeId)
+        {
+            if (mapScrollRect == null)
+            {
+                return;
+            }
+
+            int targetRow = 0;
+            if (currentNodeId >= 0 && nodes != null)
+            {
+                for (int i = 0; i < nodes.Count; i++)
+                {
+                    if (nodes[i].id == currentNodeId)
+                    {
+                        targetRow = Mathf.Min(MapGenerator.TotalRows - 1, nodes[i].row + 1);
+                        break;
+                    }
+                }
+            }
+
+            float norm = (float)targetRow / Mathf.Max(1, MapGenerator.TotalRows - 1);
+            Canvas.ForceUpdateCanvases();
+            mapScrollRect.verticalNormalizedPosition = Mathf.Clamp01(norm);
+        }
+
         private void CreateNodeButton(
             RectTransform parent,
             MapNode node,
@@ -338,6 +388,8 @@ namespace Game.UI
             Action<int> onNodeSelected)
         {
             bool isBoss = node.nodeType == MapNodeType.Boss;
+            bool isElite = node.nodeType == MapNodeType.Elite;
+            bool useCrimsonFrame = isBoss || isElite;
             // Boss node ~20% larger for crisp visual hierarchy
             Vector2 size = isBoss ? new Vector2(292f, 172f) : new Vector2(240f, 144f);
 
@@ -360,10 +412,10 @@ namespace Game.UI
             Image cardImg = nodeGo.GetComponent<Image>();
             cardImg.raycastTarget = isSelectable;
 
-            Sprite chosenFrame = isBoss && bossCardFrameSprite != null
+            Sprite chosenFrame = useCrimsonFrame && bossCardFrameSprite != null
                 ? bossCardFrameSprite
                 : nodeCardFrameSprite;
-            bool useLightText = isBoss && bossCardFrameSprite != null;
+            bool useLightText = useCrimsonFrame && bossCardFrameSprite != null;
 
             Color cardTint;
             if (isSelectable)
@@ -479,20 +531,22 @@ namespace Game.UI
             switch (node.nodeType)
             {
                 case MapNodeType.Combat:
-                    if (node.assignedEnemy != null &&
-                        node.assignedEnemy.archetype == EnemyArchetype.Heavy &&
-                        eliteIcon != null)
-                    {
-                        return eliteIcon;
-                    }
-
                     return combatIcon;
+
+                case MapNodeType.Elite:
+                    return eliteIcon != null ? eliteIcon : combatIcon;
 
                 case MapNodeType.Rest:
                     return restIcon != null ? restIcon : combatIcon;
 
                 case MapNodeType.Chest:
                     return chestIcon != null ? chestIcon : combatIcon;
+
+                case MapNodeType.Shrine:
+                    return shrineIcon != null ? shrineIcon : restIcon;
+
+                case MapNodeType.Merchant:
+                    return merchantIcon != null ? merchantIcon : chestIcon;
 
                 case MapNodeType.Boss:
                     return bossIcon != null ? bossIcon : combatIcon;
@@ -508,10 +562,16 @@ namespace Game.UI
             {
                 case MapNodeType.Combat:
                     return node.assignedEnemy != null ? node.assignedEnemy.enemyName : "Savaş";
+                case MapNodeType.Elite:
+                    return "Elit Savaş";
                 case MapNodeType.Chest:
                     return "Sandık";
                 case MapNodeType.Rest:
                     return "Dinlen";
+                case MapNodeType.Shrine:
+                    return "Tapınak";
+                case MapNodeType.Merchant:
+                    return "Tüccar";
                 case MapNodeType.Boss:
                     return node.assignedEnemy != null ? node.assignedEnemy.enemyName : "BOSS";
                 default:

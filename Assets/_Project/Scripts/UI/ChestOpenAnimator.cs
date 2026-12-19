@@ -1,5 +1,6 @@
 using System.Collections;
 using Game.Audio;
+using Game.Feedback;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -199,7 +200,15 @@ namespace Game.UI
 
             // 3. Golden Light Burst (~0.24s): ChestOpen_4 + #F4D67C flash + scale punch 1.10 -> 1.0
             SetFrame(3);
-            ProceduralSfxManager.Instance?.PlayVictory();
+            if (AudioManager.Instance != null)
+            {
+                AudioManager.Instance.PlayChestOpen();
+            }
+            else
+            {
+                ProceduralSfxManager.Instance?.PlayVictory();
+            }
+            HapticManager.Instance?.Medium();
 
             if (goldenFlashOverlay != null)
             {
