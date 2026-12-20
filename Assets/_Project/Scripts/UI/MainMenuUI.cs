@@ -18,8 +18,10 @@ namespace Game.UI
         [SerializeField] private Button playButton;
         [SerializeField] private Button dojoButton;
         [SerializeField] private Button codexButton;
+        [SerializeField] private Button settingsButton;
         [SerializeField] private Button quitButton;
         [SerializeField] private Text careerRecordsText;
+        [SerializeField] private SettingsUI settingsUI;
 
         [Header("Ascension (Mürekkep Laneti) Selector")]
         [SerializeField] private GameObject ascensionSelectorRoot;
@@ -48,6 +50,7 @@ namespace Game.UI
             if (playButton != null) playButton.onClick.AddListener(HandlePlayClicked);
             if (dojoButton != null) dojoButton.onClick.AddListener(HandleDojoClicked);
             if (codexButton != null) codexButton.onClick.AddListener(HandleCodexClicked);
+            if (settingsButton != null) settingsButton.onClick.AddListener(HandleSettingsClicked);
             if (quitButton != null) quitButton.onClick.AddListener(HandleQuitClicked);
             if (ascensionPrevButton != null) ascensionPrevButton.onClick.AddListener(HandleAscensionPrevClicked);
             if (ascensionNextButton != null) ascensionNextButton.onClick.AddListener(HandleAscensionNextClicked);
@@ -61,6 +64,7 @@ namespace Game.UI
             if (playButton != null) playButton.onClick.RemoveListener(HandlePlayClicked);
             if (dojoButton != null) dojoButton.onClick.RemoveListener(HandleDojoClicked);
             if (codexButton != null) codexButton.onClick.RemoveListener(HandleCodexClicked);
+            if (settingsButton != null) settingsButton.onClick.RemoveListener(HandleSettingsClicked);
             if (quitButton != null) quitButton.onClick.RemoveListener(HandleQuitClicked);
             if (ascensionPrevButton != null) ascensionPrevButton.onClick.RemoveListener(HandleAscensionPrevClicked);
             if (ascensionNextButton != null) ascensionNextButton.onClick.RemoveListener(HandleAscensionNextClicked);
@@ -181,6 +185,16 @@ namespace Game.UI
         {
             ProceduralSfxManager.PlayUiClickGlobal();
             _onCodexClicked?.Invoke();
+        }
+
+        private void HandleSettingsClicked()
+        {
+            ProceduralSfxManager.PlayUiClickGlobal();
+            if (settingsUI == null)
+            {
+                settingsUI = FindFirstObjectByType<SettingsUI>(FindObjectsInactive.Include);
+            }
+            settingsUI?.Show();
         }
 
         private void HandleAscensionPrevClicked()

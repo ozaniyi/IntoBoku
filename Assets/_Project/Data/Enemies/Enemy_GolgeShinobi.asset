@@ -54,5 +54,6 @@ MonoBehaviour:
   hurtSprite: {fileID: 0}
   spriteOffset: {x: 0, y: 0}
   spriteScale: 2
+  customAttackSfx: {fileID: 8300000, guid: abcf27d78112a2441a912c65829d6346, type: 3}
   placeholderColor: {r: 0.16, g: 0.12, b: 0.2, a: 1}
   placeholderScale: {x: 42, y: 42}

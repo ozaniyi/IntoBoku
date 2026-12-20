@@ -45,8 +45,10 @@ namespace Game.Combat
         public int ShieldCharges => _shieldCharges;
         public int BonusShieldPoints => _bonusShieldPoints;
         public int CurrentCombo => _currentCombo;
+        public int FocusTier { get; private set; }
         public int RunAttackDamageBonus => _runAttackDamageBonus;
         public int ActiveAscensionLevel => _isPracticeMode ? 0 : _activeAscensionLevel;
+        public bool LastCastWasPerfect { get; private set; }
         public CombatState State => _state;
         public EnemyCombatUnit Enemy => enemy;
         public EnemyData CurrentEnemyData => _currentEnemyData;
@@ -117,7 +119,9 @@ namespace Game.Combat
             _bonusShieldPoints = 0;
             _consecutiveSuccessDraws = 0;
             _currentCombo = 0;
+            FocusTier = 0;
             _calmMindUsedThisCombat = false;
+            LastCastWasPerfect = false;
             _state = CombatState.Active;
         }
 
@@ -236,9 +240,10 @@ namespace Game.Combat
 
         public void ResetCombo()
         {
-            if (_currentCombo != 0)
+            if (_currentCombo != 0 || FocusTier != 0)
             {
                 _currentCombo = 0;
+                FocusTier = 0;
                 OnComboChanged?.Invoke(0, 0f);
             }
         }
@@ -294,7 +299,9 @@ namespace Game.Combat
             _bonusShieldPoints = 0;
             _consecutiveSuccessDraws = 0;
             _currentCombo = 0;
+            FocusTier = 0;
             _calmMindUsedThisCombat = false;
+            LastCastWasPerfect = false;
 
             if (RelicsActive && relicManager.HasRelic(RelicId.InkArmor))
             {
@@ -436,8 +443,20 @@ namespace Game.Combat
             bool triggerSharpBrush = false;
 
             _currentCombo++;
-            float comboBonus = GetComboBonusMultiplier(_currentCombo);
             bool isPerfect = result.Score >= perfectScoreThreshold;
+            LastCastWasPerfect = isPerfect;
+
+            // Kanji Focus Combo: +1 Focus (max 3, +10% per tier up to +30%) on accurate draws (>= 75% or Perfect)
+            if (isPerfect || result.Score >= 0.75f)
+            {
+                FocusTier = Mathf.Min(3, FocusTier + 1);
+            }
+            else
+            {
+                FocusTier = 0;
+            }
+
+            float comboBonus = Mathf.Max(GetComboBonusMultiplier(_currentCombo), FocusTier * 0.10f);
             float perfectBonus = isPerfect ? perfectBonusMultiplier : 0f;
             float drawMasteryMultiplier = 1f + comboBonus + perfectBonus;
 
@@ -667,6 +686,11 @@ namespace Game.Combat
             }
 
             _currentPlayerHp = Mathf.Max(0, _currentPlayerHp - damage);
+            if (FocusTier > 0)
+            {
+                FocusTier = 0;
+                OnComboChanged?.Invoke(_currentCombo, GetComboBonusMultiplier(_currentCombo));
+            }
             OnPlayerHealthChanged?.Invoke(_currentPlayerHp, maxPlayerHp);
             OnPlayerDamaged?.Invoke(damage);
 

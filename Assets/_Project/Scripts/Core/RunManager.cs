@@ -78,6 +78,10 @@ namespace Game.Core
 
         private void Awake()
         {
+            Application.targetFrameRate = 60;
+            Input.multiTouchEnabled = false;
+            Screen.sleepTimeout = SleepTimeout.NeverSleep;
+
             if (combatController == null)
             {
                 combatController = FindFirstObjectByType<CombatController>();
@@ -187,6 +191,7 @@ namespace Game.Core
         {
             _isRunActive = false;
             Time.timeScale = 1f;
+            AudioManager.Instance?.SetAmbienceIntensity(AmbienceIntensity.Calm);
             runStatsTracker?.AbortRunWithoutSaving();
 
             pauseMenuUI?.SetPauseAvailable(false);
@@ -211,6 +216,7 @@ namespace Game.Core
         {
             _isRunActive = false;
             Time.timeScale = 1f;
+            AudioManager.Instance?.SetAmbienceIntensity(AmbienceIntensity.Calm);
             runStatsTracker?.AbortRunWithoutSaving();
 
             mainMenuUI?.Hide();

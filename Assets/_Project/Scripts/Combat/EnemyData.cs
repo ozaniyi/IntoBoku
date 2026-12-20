@@ -109,6 +109,9 @@ namespace Game.Combat
         [Min(1f)]
         public float spriteScale = 2f;
 
+        [Header("Audio (Optional)")]
+        public AudioClip customAttackSfx;
+
         [Header("Greybox Placeholder Visuals (Fallback)")]
         public Color placeholderColor = new Color(0.42f, 0.11f, 0.11f, 1f);
         public Vector2 placeholderScale = new Vector2(42f, 42f);

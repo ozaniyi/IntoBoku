@@ -17,6 +17,8 @@ namespace Game.Feedback
         public bool IsEnabled => _isEnabled;
 
         private bool _isEnabled = true;
+        private float _lastVibrateUnscaledTime = -10f;
+        private const float MinVibrateCooldown = 0.08f;
 
 #if UNITY_ANDROID && !UNITY_EDITOR
         private AndroidJavaObject _vibrator;
@@ -89,10 +91,12 @@ namespace Game.Feedback
         /// <summary>Double-tap signature (18ms -> 35ms gap -> 28ms): Perfect Draw (85%+).</summary>
         public void Perfect()
         {
-            if (!_isEnabled)
+            if (!_isEnabled || (Time.unscaledTime - _lastVibrateUnscaledTime) < MinVibrateCooldown)
             {
                 return;
             }
+
+            _lastVibrateUnscaledTime = Time.unscaledTime;
 
 #if UNITY_ANDROID && !UNITY_EDITOR
             try
@@ -126,10 +130,12 @@ namespace Game.Feedback
 
         private void VibrateOneShot(long milliseconds, int amplitude)
         {
-            if (!_isEnabled)
+            if (!_isEnabled || (Time.unscaledTime - _lastVibrateUnscaledTime) < MinVibrateCooldown)
             {
                 return;
             }
+
+            _lastVibrateUnscaledTime = Time.unscaledTime;
 
 #if UNITY_ANDROID && !UNITY_EDITOR
             try

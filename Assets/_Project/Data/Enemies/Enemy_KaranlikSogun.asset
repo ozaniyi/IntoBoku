@@ -36,10 +36,10 @@ MonoBehaviour:
   ironShieldFollowupHeavyDamage: 17
   hasSecondPhase: 1
   secondPhaseHpThreshold: 0.5
-  secondPhaseShieldBonus: 20
-  secondPhaseSpeedMultiplier: 1.2
-  secondPhaseDamageMultiplier: 1.2
-  secondPhaseAnnouncement: "FAZ II: KIZIL \xD6FKE"
+  secondPhaseShieldBonus: 22
+  secondPhaseSpeedMultiplier: 1.15
+  secondPhaseDamageMultiplier: 1.25
+  secondPhaseAnnouncement: "FAZ II \u2014 M\xDCREKKEP TUTULMASI!"
   idleFrames:
   - {fileID: 21300000, guid: 7131397b238736b47a046383cf3633fa, type: 3}
   - {fileID: 21300000, guid: 444d9fb8ca288e445a09b58304f40454, type: 3}
@@ -54,5 +54,6 @@ MonoBehaviour:
   hurtSprite: {fileID: 0}
   spriteOffset: {x: 0, y: 0}
   spriteScale: 2
+  customAttackSfx: {fileID: 8300000, guid: 8460c21f5086d6d4aa9ed0a9b3b50a72, type: 3}
   placeholderColor: {r: 0.16862746, g: 0.078431375, b: 0.21960784, a: 1}
   placeholderScale: {x: 56, y: 56}

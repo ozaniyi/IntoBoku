@@ -391,6 +391,7 @@ namespace Game.Editor
                     StyleButton(mm.Find("CodexButton"), frame2, boldFont, SumiUiStyle.ParchmentLight);
                     StyleButton(mm.Find("QuitButton"), frame2, boldFont, SumiUiStyle.ParchmentLight);
                     StyleButton(mm.Find("AudioMuteButton"), frame2, boldFont, SumiUiStyle.ParchmentLight);
+                    StyleButton(mm.Find("SettingsButton"), frame2, boldFont, SumiUiStyle.ParchmentLight);
                     StyleText(mm.Find("CareerRecordsText"), regularFont, SumiUiStyle.DeepInk);
 
                     Transform ascRoot = mm.Find("AscensionSelector");
@@ -635,6 +636,7 @@ namespace Game.Editor
                         StyleText(cardFill.Find("SfxVolumeLabel"), regularFont, SumiUiStyle.DeepInk);
                         StyleButton(cardFill.Find("ResumeButton"), frame5, boldFont, SumiUiStyle.ParchmentLight);
                         StyleButton(cardFill.Find("CodexButton"), frame2, boldFont, SumiUiStyle.ParchmentLight);
+                        StyleButton(cardFill.Find("SettingsButton"), frame2, boldFont, SumiUiStyle.ParchmentLight);
                         StyleButton(cardFill.Find("AudioMuteButton"), frame2, boldFont, SumiUiStyle.ParchmentLight);
                         StyleButton(cardFill.Find("HapticsToggleButton"), frame2, boldFont, SumiUiStyle.ParchmentLight);
                         StyleButton(cardFill.Find("MainMenuButton"), frame2, boldFont, SumiUiStyle.ParchmentLight);
@@ -706,6 +708,35 @@ namespace Game.Editor
                             StyleText(rFill.Find("HpInfoText"), regularFont, SumiUiStyle.DeepInk);
                             StyleButton(rFill.Find("HealButton"), frame5, boldFont, SumiUiStyle.ParchmentLight);
                         }
+                    }
+                }
+
+                // SpellCodexPanel -> UIFrame_3 rows + UIFrame_2 Close button
+                Transform settingsPanel = run.Find("SettingsPanel");
+                if (settingsPanel != null)
+                {
+                    Transform sCard = settingsPanel.Find("SettingsCard");
+                    if (sCard != null)
+                    {
+                        SumiUiStyle.ApplySlicedFrame(sCard.GetComponent<Image>(), frame1, Color.white);
+                        StyleText(sCard.Find("TitleText"), boldFont, SumiUiStyle.DeepInk);
+                        StyleText(sCard.Find("AmbienceRow/Label"), boldFont, SumiUiStyle.DeepInk);
+                        StyleText(sCard.Find("AmbienceRow/PercentText"), boldFont, new Color(0.55f, 0.38f, 0.08f, 1f));
+                        StyleText(sCard.Find("SfxRow/Label"), boldFont, SumiUiStyle.DeepInk);
+                        StyleText(sCard.Find("SfxRow/PercentText"), boldFont, new Color(0.55f, 0.38f, 0.08f, 1f));
+                        StyleButton(sCard.Find("ScreenShakeButton"), frame5, boldFont, SumiUiStyle.ParchmentLight);
+                        StyleButton(sCard.Find("HapticsButton"), frame5, boldFont, SumiUiStyle.ParchmentLight);
+                        StyleButton(sCard.Find("CloseButton"), frame5, boldFont, SumiUiStyle.ParchmentLight);
+                    }
+
+                    SettingsUI sUI = settingsPanel.GetComponent<SettingsUI>();
+                    if (sUI != null)
+                    {
+                        var stSO = new SerializedObject(sUI);
+                        stSO.FindProperty("toggleOnSprite").objectReferenceValue = frame5;
+                        stSO.FindProperty("toggleOffSprite").objectReferenceValue = frame2;
+                        stSO.ApplyModifiedPropertiesWithoutUndo();
+                        EditorUtility.SetDirty(sUI);
                     }
                 }
 

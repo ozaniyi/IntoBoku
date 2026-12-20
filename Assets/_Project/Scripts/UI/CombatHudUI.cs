@@ -66,6 +66,7 @@ namespace Game.UI
         private Action _customMainMenuAction;
         private float _comboPunchTimer;
         private const float ComboPunchDuration = 0.22f;
+        private GameObject _phaseTwoThresholdNotch;
 
         private void Awake()
         {
@@ -442,6 +443,7 @@ namespace Game.UI
         {
             RefreshEnemyInfoLabel();
             RefreshEnemyIntentLabel();
+            RefreshBossPhaseThresholdNotch(data, isPhaseTwoActive: false);
         }
 
         private void HandleEnemyEnrageChanged(bool enraged)
@@ -453,6 +455,46 @@ namespace Game.UI
         {
             RefreshEnemyInfoLabel();
             RefreshEnemyIntentLabel();
+            RefreshBossPhaseThresholdNotch(enemy != null ? enemy.CurrentData : null, isPhaseTwoActive: true);
+        }
+
+        private void RefreshBossPhaseThresholdNotch(EnemyData data, bool isPhaseTwoActive)
+        {
+            bool showNotch = data != null && data.hasSecondPhase && enemyHpFill != null && enemyHpFill.transform.parent != null;
+            if (!showNotch)
+            {
+                if (_phaseTwoThresholdNotch != null) _phaseTwoThresholdNotch.SetActive(false);
+                return;
+            }
+
+            if (_phaseTwoThresholdNotch == null)
+            {
+                _phaseTwoThresholdNotch = new GameObject("BossPhaseTwoNotch", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+                _phaseTwoThresholdNotch.transform.SetParent(enemyHpFill.transform.parent, false);
+                RectTransform rt = _phaseTwoThresholdNotch.GetComponent<RectTransform>();
+                float threshold = Mathf.Clamp(data.secondPhaseHpThreshold, 0.1f, 0.9f);
+                rt.anchorMin = new Vector2(threshold, 0.14f);
+                rt.anchorMax = new Vector2(threshold, 0.86f);
+                rt.sizeDelta = new Vector2(5f, 0f);
+                rt.anchoredPosition = Vector2.zero;
+                Image img = _phaseTwoThresholdNotch.GetComponent<Image>();
+                img.raycastTarget = false;
+            }
+
+            _phaseTwoThresholdNotch.SetActive(true);
+            Image notchImg = _phaseTwoThresholdNotch.GetComponent<Image>();
+            if (notchImg != null)
+            {
+                notchImg.color = isPhaseTwoActive
+                    ? new Color(0.831f, 0.639f, 0.349f, 0.45f) // subdued gold once crossed
+                    : new Color(0.937f, 0.902f, 0.835f, 0.92f); // crisp parchment tick before 50%
+            }
+
+            // Place above HP Fill but behind HP text
+            if (enemyHpText != null && enemyHpText.transform.parent == enemyHpFill.transform.parent)
+            {
+                _phaseTwoThresholdNotch.transform.SetSiblingIndex(Mathf.Max(0, enemyHpText.transform.GetSiblingIndex()));
+            }
         }
 
         private void HandleEnemyShieldChanged(int shieldAmount)
@@ -494,6 +536,10 @@ namespace Game.UI
             else if (enemy.IsNextActionMultiHit)
             {
                 enemyIntentText.text = $"Çift Hançer: {enemy.CurrentMultiHitCount}x{enemy.CurrentEffectiveMultiHitDamage}";
+            }
+            else if (enemy.IsPhaseTwoActive)
+            {
+                enemyIntentText.text = $"İmparator Kesiği: {enemy.CurrentEffectiveAttackDamage}";
             }
             else
             {
@@ -592,7 +638,9 @@ namespace Game.UI
                 return;
             }
 
-            if (combo < 2)
+            int focusTier = combatController != null ? combatController.FocusTier : 0;
+            bool showFocus = focusTier >= 2;
+            if (!showFocus && combo < 2)
             {
                 _comboPunchTimer = 0f;
                 flowComboBadgeRoot.transform.localScale = Vector3.one;
@@ -606,15 +654,22 @@ namespace Game.UI
             int bonusPct = Mathf.RoundToInt(bonusMultiplier * 100f);
             if (flowComboBadgeText != null)
             {
-                flowComboBadgeText.text = bonusPct > 0
-                    ? $"Akış x{combo} (+%{bonusPct})"
-                    : $"Akış x{combo}";
+                if (showFocus)
+                {
+                    flowComboBadgeText.text = $"ODAK x{focusTier} (+%{bonusPct})";
+                }
+                else
+                {
+                    flowComboBadgeText.text = bonusPct > 0
+                        ? $"Akış x{combo} (+%{bonusPct})"
+                        : $"Akış x{combo}";
+                }
 
-                if (combo >= 8)
+                if (focusTier >= 3 || combo >= 8)
                 {
                     flowComboBadgeText.color = new Color(0.957f, 0.875f, 0.620f, 1f); // warm crimson-gold on crimson seal
                 }
-                else if (combo >= 3)
+                else if (focusTier >= 2 || combo >= 3)
                 {
                     flowComboBadgeText.color = new Color(0.831f, 0.639f, 0.349f, 1f); // #D4A359 gold
                 }
@@ -626,7 +681,7 @@ namespace Game.UI
 
             if (flowComboBadgeImage != null)
             {
-                Sprite targetFrame = combo >= 8 && comboCrimsonFrameSprite != null
+                Sprite targetFrame = (focusTier >= 3 || combo >= 8) && comboCrimsonFrameSprite != null
                     ? comboCrimsonFrameSprite
                     : comboDarkFrameSprite;
                 if (targetFrame != null)

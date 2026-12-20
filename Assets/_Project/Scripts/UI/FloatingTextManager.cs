@@ -16,6 +16,8 @@ namespace Game.UI
             public Text Label;
             public Outline Outline;
             public Vector2 StartPos;
+            public float ArcDriftX;
+            public float PunchScale;
             public float Elapsed;
             public float Duration;
             public float FloatDistance;
@@ -66,13 +68,14 @@ namespace Game.UI
                 entry.Elapsed += dt;
                 float t = Mathf.Clamp01(entry.Elapsed / entry.Duration);
 
-                // Ease-out upward drift
+                // Calligraphic arc drift + ease-out upward lift
                 float easeOut = 1f - (1f - t) * (1f - t);
-                entry.Rect.anchoredPosition = entry.StartPos + new Vector2(0f, entry.FloatDistance * easeOut);
+                float arcOffsetX = entry.ArcDriftX * t;
+                entry.Rect.anchoredPosition = entry.StartPos + new Vector2(arcOffsetX, entry.FloatDistance * easeOut);
 
                 // Quick scale punch over first 20% of lifetime
                 float scale = t < 0.20f
-                    ? Mathf.Lerp(1.38f, 1.0f, t / 0.20f)
+                    ? Mathf.Lerp(entry.PunchScale, 1.0f, t / 0.20f)
                     : 1.0f;
                 entry.Rect.localScale = new Vector3(scale, scale, 1f);
 
@@ -114,11 +117,23 @@ namespace Game.UI
 
             if (isHeavyOrExecute)
             {
-                SpawnNormalized(new Vector2(0.50f, 0.75f), $"-{amount}!", heavyDamageColor, 64, 0.85f, 100f, true);
+                SpawnNormalized(new Vector2(0.50f, 0.75f), $"-{amount}!", heavyDamageColor, 64, 0.85f, 110f, true, punchScale: 1.58f, arcRangeX: 52f);
                 return;
             }
 
-            SpawnNormalized(new Vector2(0.50f, 0.74f), $"-{amount}", normalDamageColor, 48, 0.80f, 95f, true);
+            SpawnNormalized(new Vector2(0.50f, 0.74f), $"-{amount}", normalDamageColor, 50, 0.80f, 95f, true, punchScale: 1.34f, arcRangeX: 44f);
+        }
+
+        public void ShowEnemyShieldFeedback(int absorbed, bool shieldBroken)
+        {
+            if (shieldBroken)
+            {
+                SpawnNormalized(new Vector2(0.50f, 0.67f), "SAVUNMA KIRILDI!", new Color(0.831f, 0.639f, 0.349f, 1f), 48, 0.95f, 95f, false, punchScale: 1.58f, arcRangeX: 0f);
+            }
+            else
+            {
+                SpawnNormalized(new Vector2(0.50f, 0.67f), $"KALKAN -{absorbed}", new Color(0.82f, 0.85f, 0.89f, 1f), 40, 0.80f, 80f, true, punchScale: 1.32f, arcRangeX: 30f);
+            }
         }
 
         public void ShowEnemyStunned()
@@ -212,7 +227,9 @@ namespace Game.UI
             int fontSize,
             float duration,
             float floatDistance,
-            bool applyJitter)
+            bool applyJitter,
+            float punchScale = 1.38f,
+            float arcRangeX = 0f)
         {
             if (spawnLayer == null)
             {
@@ -232,6 +249,8 @@ namespace Game.UI
                 (normalizedAnchor.y - 0.5f) * h + jitterY);
 
             entry.StartPos = startPos;
+            entry.ArcDriftX = arcRangeX > 0.1f ? Random.Range(-arcRangeX, arcRangeX) : 0f;
+            entry.PunchScale = Mathf.Max(1.0f, punchScale);
             entry.Elapsed = 0f;
             entry.Duration = duration > 0f ? duration : defaultDuration;
             entry.FloatDistance = floatDistance > 0f ? floatDistance : defaultFloatDistance;
@@ -239,7 +258,7 @@ namespace Game.UI
             entry.Active = true;
 
             entry.Rect.anchoredPosition = startPos;
-            entry.Rect.localScale = new Vector3(1.38f, 1.38f, 1f);
+            entry.Rect.localScale = new Vector3(entry.PunchScale, entry.PunchScale, 1f);
             entry.Label.text = text;
             entry.Label.fontSize = fontSize;
             entry.Label.color = color;
@@ -274,8 +293,8 @@ namespace Game.UI
             label.raycastTarget = false;
 
             Outline outline = go.GetComponent<Outline>();
-            outline.effectColor = new Color(0.96f, 0.93f, 0.85f, 0.85f);
-            outline.effectDistance = new Vector2(2f, -2f);
+            outline.effectColor = new Color(0.094f, 0.078f, 0.110f, 0.90f); // #18141C deep ink contour
+            outline.effectDistance = new Vector2(2.5f, -2.5f);
 
             FloatingEntry created = new FloatingEntry
             {

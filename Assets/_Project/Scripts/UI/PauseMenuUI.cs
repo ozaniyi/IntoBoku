@@ -20,6 +20,7 @@ namespace Game.UI
         [Header("Menu Controls")]
         [SerializeField] private Button resumeButton;
         [SerializeField] private Button codexButton;
+        [SerializeField] private Button settingsButton;
         [SerializeField] private Slider sfxVolumeSlider;
         [SerializeField] private Text sfxVolumeLabel;
         [SerializeField] private Button mainMenuButton;
@@ -28,6 +29,7 @@ namespace Game.UI
         [SerializeField] private DrawingPad drawingPad;
         [SerializeField] private ProceduralSfxManager sfxManager;
         [SerializeField] private SpellCodexUI spellCodexUI;
+        [SerializeField] private SettingsUI settingsUI;
 
         public bool IsPaused => _isPaused;
 
@@ -43,6 +45,7 @@ namespace Game.UI
             if (drawingPad == null) drawingPad = FindFirstObjectByType<DrawingPad>();
             if (sfxManager == null) sfxManager = FindFirstObjectByType<ProceduralSfxManager>();
             if (spellCodexUI == null) spellCodexUI = FindFirstObjectByType<SpellCodexUI>(FindObjectsInactive.Include);
+            if (settingsUI == null) settingsUI = FindFirstObjectByType<SettingsUI>(FindObjectsInactive.Include);
 
             if (pausePanelRoot != null)
             {
@@ -55,6 +58,7 @@ namespace Game.UI
             if (pauseToggleButton != null) pauseToggleButton.onClick.AddListener(HandlePauseButtonClicked);
             if (resumeButton != null) resumeButton.onClick.AddListener(HandleResumeClicked);
             if (codexButton != null) codexButton.onClick.AddListener(HandleCodexClicked);
+            if (settingsButton != null) settingsButton.onClick.AddListener(HandleSettingsClicked);
             if (mainMenuButton != null) mainMenuButton.onClick.AddListener(HandleMainMenuClicked);
             if (sfxVolumeSlider != null) sfxVolumeSlider.onValueChanged.AddListener(HandleVolumeChanged);
         }
@@ -64,6 +68,7 @@ namespace Game.UI
             if (pauseToggleButton != null) pauseToggleButton.onClick.RemoveListener(HandlePauseButtonClicked);
             if (resumeButton != null) resumeButton.onClick.RemoveListener(HandleResumeClicked);
             if (codexButton != null) codexButton.onClick.RemoveListener(HandleCodexClicked);
+            if (settingsButton != null) settingsButton.onClick.RemoveListener(HandleSettingsClicked);
             if (mainMenuButton != null) mainMenuButton.onClick.RemoveListener(HandleMainMenuClicked);
             if (sfxVolumeSlider != null) sfxVolumeSlider.onValueChanged.RemoveListener(HandleVolumeChanged);
         }
@@ -81,6 +86,13 @@ namespace Game.UI
             Keyboard kb = Keyboard.current;
             if (kb == null || !kb.escapeKey.wasPressedThisFrame)
             {
+                return;
+            }
+
+            if (settingsUI != null && settingsUI.IsOpen)
+            {
+                ProceduralSfxManager.PlayUiClickGlobal();
+                settingsUI.Hide();
                 return;
             }
 
@@ -161,6 +173,7 @@ namespace Game.UI
             _isPaused = false;
             Time.timeScale = 1f;
 
+            settingsUI?.Hide();
             if (pausePanelRoot != null)
             {
                 pausePanelRoot.SetActive(false);
@@ -176,6 +189,7 @@ namespace Game.UI
         {
             _isPaused = false;
             Time.timeScale = 1f;
+            settingsUI?.Hide();
             if (pausePanelRoot != null)
             {
                 pausePanelRoot.SetActive(false);
@@ -205,6 +219,16 @@ namespace Game.UI
         {
             ProceduralSfxManager.PlayUiClickGlobal();
             _onOpenCodex?.Invoke();
+        }
+
+        private void HandleSettingsClicked()
+        {
+            ProceduralSfxManager.PlayUiClickGlobal();
+            if (settingsUI == null)
+            {
+                settingsUI = FindFirstObjectByType<SettingsUI>(FindObjectsInactive.Include);
+            }
+            settingsUI?.Show();
         }
 
         private void HandleMainMenuClicked()

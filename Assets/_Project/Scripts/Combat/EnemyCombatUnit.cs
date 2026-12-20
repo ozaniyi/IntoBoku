@@ -147,6 +147,9 @@ namespace Game.Combat
         private float _lungeDuration;
         private float _lungeDistance;
 
+        private float _deathDissolveTimer;
+        private const float DeathDissolveDuration = 0.28f;
+
         private bool _usesCustomSprite;
         private Sprite _placeholderSprite;
         private Material _originalMaterial;
@@ -204,10 +207,14 @@ namespace Game.Combat
             UpdateHitFlash();
             UpdateMotionTimers();
             UpdateSpriteAnimation();
+            UpdateDeathDissolve();
 
             if (!_isCombatActive || IsDead)
             {
-                ApplyCombinedTransform();
+                if (_deathDissolveTimer <= 0f)
+                {
+                    ApplyCombinedTransform();
+                }
                 return;
             }
 
@@ -375,6 +382,7 @@ namespace Game.Combat
             _hitFlashTimer = 0f;
             _recoilTimer = 0f;
             _lungeTimer = 0f;
+            _deathDissolveTimer = 0f;
             _idleAnimTimer = 0f;
             _attackSpriteTimer = 0f;
             _hurtSpriteTimer = 0f;
@@ -423,17 +431,24 @@ namespace Game.Combat
                 : amount;
 
             int remainingDamage = effectiveDamage;
+            bool shieldBroken = false;
             if (_currentShield > 0 && !ignoreArmor)
             {
                 int absorbed = Mathf.Min(_currentShield, remainingDamage);
                 _currentShield -= absorbed;
                 remainingDamage -= absorbed;
+                shieldBroken = _currentShield == 0;
                 OnShieldChanged?.Invoke(_currentShield);
-                OnShieldAbsorbed?.Invoke(absorbed, _currentShield == 0);
+                OnShieldAbsorbed?.Invoke(absorbed, shieldBroken);
             }
 
             _currentHp = Mathf.Max(0, _currentHp - remainingDamage);
             TriggerHitFlash();
+            if (shieldBroken && _currentHp > 0)
+            {
+                // Tactical Shield Break reward: push back enemy attack timer by 40%
+                PushbackAttackTimer(0.40f);
+            }
             CheckEnrageTrigger();
             CheckSecondPhaseTrigger();
             OnDamaged?.Invoke(effectiveDamage, ignoreArmor, wasMitigatedByArmor);
@@ -443,6 +458,7 @@ namespace Game.Combat
             {
                 _isCombatActive = false;
                 _hitFlashTimer = 0f;
+                _deathDissolveTimer = DeathDissolveDuration;
                 StopAttackAnimRoutine();
                 RestoreOriginalMaterial();
                 ResetTelegraphTransform();
@@ -785,6 +801,31 @@ namespace Game.Combat
             }
         }
 
+        private void UpdateDeathDissolve()
+        {
+            if (_deathDissolveTimer <= 0f || spriteRenderer == null)
+            {
+                return;
+            }
+
+            _deathDissolveTimer = Mathf.Max(0f, _deathDissolveTimer - Time.unscaledDeltaTime);
+            float t = 1f - (_deathDissolveTimer / DeathDissolveDuration);
+
+            // Fade to transparent deep ink while compressing cleanly
+            Color inkColor = new Color(0.094f, 0.078f, 0.110f, 1f - t);
+            spriteRenderer.color = Color.Lerp(baseColor, inkColor, Mathf.Clamp01(t * 1.4f));
+            Color c = spriteRenderer.color;
+            c.a = Mathf.Lerp(1f, 0f, t * t);
+            spriteRenderer.color = c;
+
+            if (_baseTransformCaptured)
+            {
+                float sx = Mathf.Lerp(1f, 1.15f, t);
+                float sy = Mathf.Lerp(1f, 0.55f, t);
+                transform.localScale = new Vector3(_baseScale.x * sx, _baseScale.y * sy, _baseScale.z);
+            }
+        }
+
         private void UpdateMotionTimers()
         {
             if (_recoilTimer > 0f)
@@ -837,6 +878,13 @@ namespace Game.Combat
                 float lungeScale = 1f + 0.08f * curve;
                 scaleX *= lungeScale;
                 scaleY *= lungeScale;
+            }
+
+            if (_isPhaseTwoActive && !IsDead)
+            {
+                float phasePulse = 1.06f + 0.02f * Mathf.Sin(Time.unscaledTime * 5.2f);
+                scaleX *= phasePulse;
+                scaleY *= phasePulse;
             }
 
             transform.position = _basePosition + offset;

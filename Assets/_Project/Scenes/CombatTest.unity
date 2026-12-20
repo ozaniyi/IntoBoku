@@ -5414,8 +5414,11 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Game.Audio.AudioManager
   masterVolume: 0.8
+  ambienceVolume: 0.65
   defaultPitchMin: 0.94
   defaultPitchMax: 1.06
+  ambienceClip: {fileID: 0}
+  ambienceBaseGain: 0.42
   uiClickClip: {fileID: 8300000, guid: 17d48ab77c9f7414aaad415dae187d70, type: 3}
   chestOpenClip: {fileID: 8300000, guid: eaa0c1d183f85224ea2b5721969ce38f, type: 3}
   relicPickClip: {fileID: 8300000, guid: f51ab07e7c20d4a48a358c3878be3398, type: 3}
@@ -5433,6 +5436,13 @@ MonoBehaviour:
   enemyHitClip: {fileID: 8300000, guid: b6f9def9103ef3d44bf049bd0561a035, type: 3}
   playerHurtClip: {fileID: 8300000, guid: fdfe830e07b457d4fa688675b5186305, type: 3}
   shieldBlockClip: {fileID: 8300000, guid: 2e5aece512e3c12418cd61b1e3e5e072, type: 3}
+  shieldHitClip: {fileID: 0}
+  shieldBreakClip: {fileID: 0}
+  focusUpClip: {fileID: 0}
+  enemySlashClip: {fileID: 0}
+  enemyHeavyClip: {fileID: 0}
+  enemyCurseClip: {fileID: 0}
+  bossSlashClip: {fileID: 0}
   enemyRitualClip: {fileID: 8300000, guid: 7480ab59abc3dd542af71ff050122b8d, type: 3}
   bossPhase2Clip: {fileID: 8300000, guid: 14b46ba73332f654eadbb011bbeeda8b, type: 3}
   victoryClip: {fileID: 8300000, guid: 5d6788d7faecbe448902d85b20a55438, type: 3}
