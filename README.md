@@ -29,7 +29,7 @@
 
 ## Download (itch.io)
 
-- **Android APK (v1.0.0):** *(itch.io link coming soon)*
+- **Android APK (v1.0.0):(https://ozaniyi.itch.io/intoboku)
 
 ---
 
