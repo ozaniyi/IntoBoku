@@ -36,6 +36,7 @@ namespace Game.Core
         [SerializeField] private CombatHudUI combatHudUI;
         [SerializeField] private GameObject combatWorldRoot;     // Enemy object
         [SerializeField] private GameObject battleBackground;    // Optional Dojo/Parchment backdrop
+        [SerializeField] private ArenaBackgroundController arenaBackgroundController;
         [SerializeField] private GameObject drawingAreaCanvas;   // DrawingAreaCanvas
         [SerializeField] private GameObject combatHudCanvas;     // CombatHudCanvas
         [SerializeField] private GameObject debugCanvas;         // Optional DebugCanvas
@@ -51,6 +52,7 @@ namespace Game.Core
         [SerializeField] private ShrineEventUI shrineEventUI;
         [SerializeField] private MerchantUI merchantUI;
         [SerializeField] private DojoPracticeController dojoPracticeController;
+        [SerializeField] private TutorialController tutorialController;
         [SerializeField] private RelicManager relicManager;
         [SerializeField] private RelicDraftUI relicDraftUI;
         [SerializeField] private RelicHudBar relicHudBar;
@@ -70,6 +72,7 @@ namespace Game.Core
 
         private readonly List<MapNode> _mapNodes = new List<MapNode>();
         private readonly List<int> _seenShrineEvents = new List<int>();
+        private readonly HashSet<string> _upgradedSpellIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         private int _currentMaxHp;
         private int _currentHp;
         private int _currentNodeId = -1;
@@ -137,6 +140,16 @@ namespace Game.Core
                 runStatsTracker = FindFirstObjectByType<RunStatsTracker>(FindObjectsInactive.Include);
             }
 
+            if (tutorialController == null)
+            {
+                tutorialController = FindFirstObjectByType<TutorialController>(FindObjectsInactive.Include);
+            }
+
+            if (arenaBackgroundController == null)
+            {
+                arenaBackgroundController = FindFirstObjectByType<ArenaBackgroundController>(FindObjectsInactive.Include);
+            }
+
             _currentMaxHp = maxHp;
 
             if (combatController != null)
@@ -176,12 +189,81 @@ namespace Game.Core
 
             if (startWithMainMenu && mainMenuUI != null)
             {
-                ReturnToMainMenu();
+                if (tutorialController != null && !TutorialController.IsTutorialCompleted)
+                {
+                    StartInteractiveTutorial();
+                }
+                else
+                {
+                    ReturnToMainMenu();
+                }
             }
             else
             {
                 StartNewRun();
             }
+        }
+
+        /// <summary>
+        /// Launches the standalone 3-step Interactive Tutorial Battle against Mürekkep Gölgesi (60 HP).
+        /// Can be triggered automatically on first launch or replayed anytime from SettingsPanel.
+        /// </summary>
+        public void StartInteractiveTutorial()
+        {
+            if (tutorialController == null)
+            {
+                ReturnToMainMenu();
+                return;
+            }
+
+            _isRunActive = false;
+            Time.timeScale = 1f;
+            _upgradedSpellIds.Clear();
+            combatController?.ClearUpgradedSpells();
+            AudioManager.Instance?.SetAmbienceIntensity(AmbienceIntensity.Calm);
+            runStatsTracker?.AbortRunWithoutSaving();
+
+            mainMenuUI?.Hide();
+            dojoPracticeController?.ForceCloseSilent();
+            pauseMenuUI?.ForceCloseWithoutRestoringPad();
+            pauseMenuUI?.SetPauseAvailable(false);
+            relicDraftUI?.Hide();
+            shrineEventUI?.Hide();
+            campfireUI?.Hide();
+            merchantUI?.Hide();
+            relicHudBar?.SetVisible(false);
+            spellCodexUI?.Hide();
+            mapUI?.Hide();
+            chestPanelUI?.Hide();
+            restPanelUI?.Hide();
+            combatHudUI?.HideResultOverlay();
+
+            SetCombatVisible(true);
+            SetCombatKobanBadgeVisible(false);
+            arenaBackgroundController?.ApplyZoneForTutorial();
+            AudioManager.Instance?.PlayMusic(MusicTrack.Battle);
+
+            List<SpellData> starters = new List<SpellData>();
+            if (allSpells != null)
+            {
+                for (int i = 0; i < allSpells.Count; i++)
+                {
+                    SpellData sp = allSpells[i];
+                    if (sp != null && sp.isStarterSpell && !starters.Contains(sp))
+                    {
+                        starters.Add(sp);
+                    }
+                }
+            }
+
+            tutorialController.StartTutorial(enemyPool.fastEnemy, starters, ReturnToMainMenu);
+        }
+
+        private void SetCombatKobanBadgeVisible(bool visible)
+        {
+            if (combatHudCanvas == null) return;
+            Transform badge = combatHudCanvas.transform.Find("CombatKobanBadge");
+            if (badge != null) badge.gameObject.SetActive(visible);
         }
 
         /// <summary>
@@ -191,11 +273,14 @@ namespace Game.Core
         {
             _isRunActive = false;
             Time.timeScale = 1f;
+            _upgradedSpellIds.Clear();
+            combatController?.ClearUpgradedSpells();
             AudioManager.Instance?.SetAmbienceIntensity(AmbienceIntensity.Calm);
             runStatsTracker?.AbortRunWithoutSaving();
 
             pauseMenuUI?.SetPauseAvailable(false);
             dojoPracticeController?.ForceCloseSilent();
+            tutorialController?.ForceCancelSilent();
             relicDraftUI?.Hide();
             shrineEventUI?.Hide();
             campfireUI?.Hide();
@@ -209,6 +294,7 @@ namespace Game.Core
             SetCombatVisible(false);
 
             mainMenuUI?.Show(StartNewRun, OpenCodexFromMainMenu, OpenDojoFromMainMenu);
+            AudioManager.Instance?.PlayMusic(MusicTrack.MenuAndMap);
             OnRunStateChanged?.Invoke();
         }
 
@@ -216,10 +302,13 @@ namespace Game.Core
         {
             _isRunActive = false;
             Time.timeScale = 1f;
+            _upgradedSpellIds.Clear();
+            combatController?.ClearUpgradedSpells();
             AudioManager.Instance?.SetAmbienceIntensity(AmbienceIntensity.Calm);
             runStatsTracker?.AbortRunWithoutSaving();
 
             mainMenuUI?.Hide();
+            tutorialController?.ForceCancelSilent();
             relicDraftUI?.Hide();
             shrineEventUI?.Hide();
             campfireUI?.Hide();
@@ -282,8 +371,12 @@ namespace Game.Core
             _isRunActive = true;
             Time.timeScale = 1f;
             combatController?.SetPracticeMode(false);
+            tutorialController?.ForceCancelSilent();
+            SetCombatKobanBadgeVisible(true);
             relicManager?.ClearRelics();
             _seenShrineEvents.Clear();
+            _upgradedSpellIds.Clear();
+            combatController?.ClearUpgradedSpells();
             relicDraftUI?.Hide();
             shrineEventUI?.Hide();
             campfireUI?.Hide();
@@ -377,6 +470,38 @@ namespace Game.Core
             OnRunStateChanged?.Invoke();
         }
 
+        public bool IsSpellUpgraded(SpellData spell)
+        {
+            return spell != null && !string.IsNullOrEmpty(spell.spellId) && _upgradedSpellIds.Contains(spell.spellId);
+        }
+
+        public bool UpgradeSpell(SpellData spell)
+        {
+            if (spell == null || string.IsNullOrEmpty(spell.spellId) || !_upgradedSpellIds.Add(spell.spellId))
+            {
+                return false;
+            }
+
+            combatController?.SetUpgradedSpellIds(_upgradedSpellIds);
+            OnRunStateChanged?.Invoke();
+            return true;
+        }
+
+        public List<SpellData> GetUpgradeableSpells()
+        {
+            List<SpellData> result = new List<SpellData>();
+            if (unlockedSpells == null) return result;
+            for (int i = 0; i < unlockedSpells.Count; i++)
+            {
+                SpellData sp = unlockedSpells[i];
+                if (sp != null && !IsSpellUpgraded(sp))
+                {
+                    result.Add(sp);
+                }
+            }
+            return result;
+        }
+
         public bool IsNodeSelectable(MapNode node)
         {
             if (node == null || node.isVisited)
@@ -465,6 +590,9 @@ namespace Game.Core
             }
 
             bool isElite = node.nodeType == MapNodeType.Elite;
+            bool isBoss = node.nodeType == MapNodeType.Boss || (node.assignedEnemy != null && node.assignedEnemy.archetype == EnemyArchetype.Boss);
+            arenaBackgroundController?.ApplyZoneForFloor(node.row + 1);
+            AudioManager.Instance?.PlayMusic(isBoss ? MusicTrack.Boss : MusicTrack.Battle, forceRestart: isBoss);
             combatController?.SetMaxPlayerHp(MaxHp);
             combatController?.SetRunAttackDamageBonus(RunAttackDamageBonus);
             combatController?.StartEncounter(node.assignedEnemy, _currentHp, isElite);
@@ -496,20 +624,29 @@ namespace Game.Core
             SetCombatVisible(false);
             relicHudBar?.SetVisible(false);
 
+            int effectiveHeal = (relicManager != null && relicManager.HasRelic(RelicId.GoldenBrushTip))
+                ? Mathf.CeilToInt(restHealAmount * 1.25f)
+                : restHealAmount;
+
             if (campfireUI != null)
             {
+                List<SpellData> upgradeables = GetUpgradeableSpells();
                 campfireUI.Show(
                     _currentHp,
                     MaxHp,
                     RunAttackDamageBonus,
-                    restHealAmount,
+                    effectiveHeal,
                     sharpenDamageBonus,
                     () =>
                     {
-                        _currentHp = Mathf.Min(MaxHp, _currentHp + restHealAmount);
+                        if (relicManager != null && relicManager.HasRelic(RelicId.GoldenBrushTip))
+                        {
+                            relicManager.NotifyTriggered(RelicId.GoldenBrushTip);
+                        }
+                        _currentHp = Mathf.Min(MaxHp, _currentHp + effectiveHeal);
                         AudioManager.Instance?.PlaySpellByType(SpellType.Heal);
                         campfireUI.ShowOutcome(
-                            $"+{restHealAmount} HP yenilendi!",
+                            LocalizationManager.Format("camp_rest_outcome", effectiveHeal),
                             _currentHp,
                             MaxHp,
                             RunAttackDamageBonus,
@@ -517,10 +654,27 @@ namespace Game.Core
                     },
                     () =>
                     {
-                        AddAttackDamageBonus(sharpenDamageBonus);
+                        _currentMaxHp += 10;
+                        _currentHp = Mathf.Min(_currentMaxHp, _currentHp + 10);
+                        combatController?.SetMaxPlayerHp(_currentMaxHp);
                         AudioManager.Instance?.PlayRelicPick();
+                        OnRunStateChanged?.Invoke();
                         campfireUI.ShowOutcome(
-                            $"Fırçan keskinleşti! (+{sharpenDamageBonus} Hasar)",
+                            LocalizationManager.Get("camp_mastered_outcome"),
+                            _currentHp,
+                            MaxHp,
+                            RunAttackDamageBonus,
+                            CompleteShrineAndReturnToMap);
+                    },
+                    upgradeables,
+                    selectedSpell =>
+                    {
+                        UpgradeSpell(selectedSpell);
+                        AudioManager.Instance?.PlayRelicPick();
+                        string spName = LocalizationManager.GetSpellName(selectedSpell);
+                        string msg = LocalizationManager.Format("camp_upgraded_outcome", spName, CampfireUI.FormatUpgradePreview(selectedSpell));
+                        campfireUI.ShowOutcome(
+                            msg,
                             _currentHp,
                             MaxHp,
                             RunAttackDamageBonus,
@@ -529,7 +683,7 @@ namespace Game.Core
                 return;
             }
 
-            restPanelUI?.Show(_currentHp, MaxHp, restHealAmount, ConfirmRestHeal);
+            restPanelUI?.Show(_currentHp, MaxHp, effectiveHeal, ConfirmRestHeal);
         }
 
         private void EnterMerchantNode()
@@ -599,13 +753,11 @@ namespace Game.Core
                 case 0: // Kanlı Sunak
                 {
                     bool canAfford = _currentHp >= 19;
-                    string optALabel = canAfford
-                        ? "Kan Akıt (-18 HP → Tılsım Seç)"
-                        : "Kan Akıt (Yetersiz Can)";
+                    string optALabel = LocalizationManager.Get(canAfford ? "shrine_0_a_ok" : "shrine_0_a_no");
 
                     shrineEventUI.ShowEvent(
-                        "Kanlı Sunak",
-                        "Kızıl mürekkeple lekelenmiş taş bir sunak seni çağırıyor.",
+                        LocalizationManager.Get("shrine_0_title"),
+                        LocalizationManager.Get("shrine_0_desc"),
                         _currentHp,
                         MaxHp,
                         optALabel,
@@ -627,29 +779,28 @@ namespace Game.Core
                                 _currentHp = Mathf.Min(_currentMaxHp, _currentHp + 15);
                                 combatController?.SetMaxPlayerHp(_currentMaxHp);
                                 AudioManager.Instance?.PlaySpellByType(SpellType.Heal);
-                                shrineEventUI.ShowOutcome("Tüm Tılsımlar zaten açık! +15 Maksimum Can kazanıldı.", _currentHp, MaxHp, CompleteShrineAndReturnToMap);
+                                shrineEventUI.ShowOutcome(LocalizationManager.Get("shrine_0_out_all"), _currentHp, MaxHp, CompleteShrineAndReturnToMap, Koban);
                             }
                         },
-                        "Sessizce Dua Et (+12 HP)",
+                        LocalizationManager.Get("shrine_0_b"),
                         () =>
                         {
                             _currentHp = Mathf.Min(MaxHp, _currentHp + 12);
                             AudioManager.Instance?.PlaySpellByType(SpellType.Heal);
-                            shrineEventUI.ShowOutcome("Sakin bir nefes aldın. +12 HP yenilendi.", _currentHp, MaxHp, CompleteShrineAndReturnToMap);
-                        });
+                            shrineEventUI.ShowOutcome(LocalizationManager.Get("shrine_0_out_b"), _currentHp, MaxHp, CompleteShrineAndReturnToMap, Koban);
+                        },
+                        currentKoban: Koban);
                     break;
                 }
 
                 case 1: // Eski Kaligrafın Mezarı
                 {
                     bool canAfford = _currentHp >= 13;
-                    string optALabel = canAfford
-                        ? "Mürekkep Yemini (-12 HP → +18 Maks. Can)"
-                        : "Mürekkep Yemini (Yetersiz Can)";
+                    string optALabel = LocalizationManager.Get(canAfford ? "shrine_1_a_ok" : "shrine_1_a_no");
 
                     shrineEventUI.ShowEvent(
-                        "Eski Kaligrafın Mezarı",
-                        "Yosun tutmuş bir taşın üzerinde hâlâ ıslak duran bir fırça var.",
+                        LocalizationManager.Get("shrine_1_title"),
+                        LocalizationManager.Get("shrine_1_desc"),
                         _currentHp,
                         MaxHp,
                         optALabel,
@@ -661,26 +812,27 @@ namespace Game.Core
                             _currentHp = Mathf.Min(_currentMaxHp, _currentHp + 18);
                             combatController?.SetMaxPlayerHp(_currentMaxHp);
                             AudioManager.Instance?.PlayRelicPick();
-                            shrineEventUI.ShowOutcome("+18 Maksimum Can kazanıldı!", _currentHp, MaxHp, CompleteShrineAndReturnToMap);
+                            shrineEventUI.ShowOutcome(LocalizationManager.Get("shrine_1_out_a"), _currentHp, MaxHp, CompleteShrineAndReturnToMap, Koban);
                         },
-                        "Saygıyla Eğil (+18 HP)",
+                        LocalizationManager.Get("shrine_1_b"),
                         () =>
                         {
                             _currentHp = Mathf.Min(MaxHp, _currentHp + 18);
                             AudioManager.Instance?.PlaySpellByType(SpellType.Heal);
-                            shrineEventUI.ShowOutcome("Eski ustanın huzuru seni sardı. +18 HP yenilendi.", _currentHp, MaxHp, CompleteShrineAndReturnToMap);
-                        });
+                            shrineEventUI.ShowOutcome(LocalizationManager.Get("shrine_1_out_b"), _currentHp, MaxHp, CompleteShrineAndReturnToMap, Koban);
+                        },
+                        currentKoban: Koban);
                     break;
                 }
 
                 case 2: // Mürekkep Pınarı
                 {
                     shrineEventUI.ShowEvent(
-                        "Mürekkep Pınarı",
-                        "Siyah suyun derinliklerinde altın bir parıltı titreşiyor.",
+                        LocalizationManager.Get("shrine_2_title"),
+                        LocalizationManager.Get("shrine_2_desc"),
                         _currentHp,
                         MaxHp,
-                        "Derinlerden İç (%50 Tam Can + Tılsım / %50 -15 HP)",
+                        LocalizationManager.Get("shrine_2_a"),
                         true,
                         () =>
                         {
@@ -697,22 +849,22 @@ namespace Game.Core
                                 }
                                 else
                                 {
-                                    shrineEventUI.ShowOutcome("Altın parıltı seni kutsadı! Canın tamamen doldu.", _currentHp, MaxHp, CompleteShrineAndReturnToMap, Koban);
+                                    shrineEventUI.ShowOutcome(LocalizationManager.Get("shrine_2_out_lucky"), _currentHp, MaxHp, CompleteShrineAndReturnToMap, Koban);
                                 }
                             }
                             else
                             {
                                 _currentHp = Mathf.Max(1, _currentHp - 15);
                                 AudioManager.Instance?.PlayPlayerHurt();
-                                shrineEventUI.ShowOutcome("Lanet! Siyah mürekkep seni yaktı. -15 HP", _currentHp, MaxHp, CompleteShrineAndReturnToMap, Koban);
+                                shrineEventUI.ShowOutcome(LocalizationManager.Get("shrine_2_out_unlucky"), _currentHp, MaxHp, CompleteShrineAndReturnToMap, Koban);
                             }
                         },
-                        "Yüzünü Yıka (+20 HP)",
+                        LocalizationManager.Get("shrine_2_b"),
                         () =>
                         {
                             _currentHp = Mathf.Min(MaxHp, _currentHp + 20);
                             AudioManager.Instance?.PlaySpellByType(SpellType.Heal);
-                            shrineEventUI.ShowOutcome("Serin pınar yorgunluğunu aldı. +20 HP yenilendi.", _currentHp, MaxHp, CompleteShrineAndReturnToMap, Koban);
+                            shrineEventUI.ShowOutcome(LocalizationManager.Get("shrine_2_out_b"), _currentHp, MaxHp, CompleteShrineAndReturnToMap, Koban);
                         },
                         currentKoban: Koban);
                     break;
@@ -721,13 +873,11 @@ namespace Game.Core
                 case 3: // Altın Dilek Kuyusu
                 {
                     bool canAffordWish = Koban >= 25;
-                    string optALabel = canAffordWish
-                        ? "Dilek Tut (-25 Koban → Tılsım Seç)"
-                        : "Dilek Tut (Yetersiz Koban: 25)";
+                    string optALabel = LocalizationManager.Get(canAffordWish ? "shrine_3_a_ok" : "shrine_3_a_no");
 
                     shrineEventUI.ShowEvent(
-                        "Altın Dilek Kuyusu",
-                        "Yosun tutmuş taş kuyunun dibinde eski altın sikkeler parlıyor...",
+                        LocalizationManager.Get("shrine_3_title"),
+                        LocalizationManager.Get("shrine_3_desc"),
                         _currentHp,
                         MaxHp,
                         optALabel,
@@ -752,19 +902,19 @@ namespace Game.Core
                                 _currentHp = Mathf.Min(_currentMaxHp, _currentHp + 15);
                                 combatController?.SetMaxPlayerHp(_currentMaxHp);
                                 OnRunStateChanged?.Invoke();
-                                shrineEventUI.ShowOutcome("Tüm Tılsımlar zaten açık! +15 Maksimum Can kazanıldı.", _currentHp, MaxHp, CompleteShrineAndReturnToMap, Koban);
+                                shrineEventUI.ShowOutcome(LocalizationManager.Get("shrine_0_out_all"), _currentHp, MaxHp, CompleteShrineAndReturnToMap, Koban);
                             }
                         },
-                        "Kuyudan Su İç (+25 HP)",
+                        LocalizationManager.Get("shrine_3_b"),
                         () =>
                         {
                             _currentHp = Mathf.Min(MaxHp, _currentHp + 25);
                             AudioManager.Instance?.PlaySpellByType(SpellType.Heal);
                             OnRunStateChanged?.Invoke();
-                            shrineEventUI.ShowOutcome("Serin kuyu suyu gücünü tazeledi. +25 HP yenilendi.", _currentHp, MaxHp, CompleteShrineAndReturnToMap, Koban);
+                            shrineEventUI.ShowOutcome(LocalizationManager.Get("shrine_3_out_b"), _currentHp, MaxHp, CompleteShrineAndReturnToMap, Koban);
                         },
                         optionBInteractable: true,
-                        optionCText: "Uzaklaş",
+                        optionCText: LocalizationManager.Get("shrine_3_c"),
                         onOptionC: () =>
                         {
                             ProceduralSfxManager.PlayUiClickGlobal();
@@ -778,13 +928,11 @@ namespace Game.Core
                 case 4: // Eski Mürekkep Ocağı
                 {
                     bool canForge = _currentHp > 15;
-                    string optALabel = canForge
-                        ? "Fırçayı Kızgın Mürekkeple Döv (-15 HP → +3 Hasar)"
-                        : "Fırçayı Döv (Yetersiz Can)";
+                    string optALabel = LocalizationManager.Get(canForge ? "shrine_4_a_ok" : "shrine_4_a_no");
 
                     shrineEventUI.ShowEvent(
-                        "Eski Mürekkep Ocağı",
-                        "Terk edilmiş bir atölyede hâlâ sıcak korların üzerinde kara mürekkep kaynıyor...",
+                        LocalizationManager.Get("shrine_4_title"),
+                        LocalizationManager.Get("shrine_4_desc"),
                         _currentHp,
                         MaxHp,
                         optALabel,
@@ -795,42 +943,38 @@ namespace Game.Core
                             AddAttackDamageBonus(3);
                             AudioManager.Instance?.PlayRelicPick();
                             OnRunStateChanged?.Invoke();
-                            shrineEventUI.ShowOutcome("Kızgın mürekkep fırçana işledi! Tüm saldırılara +3 Hasar.", _currentHp, MaxHp, CompleteShrineAndReturnToMap, Koban);
+                            shrineEventUI.ShowOutcome(LocalizationManager.Get("shrine_4_out_a"), _currentHp, MaxHp, CompleteShrineAndReturnToMap, Koban);
                         },
-                        "Külleri Karıştır (+35 Koban)",
+                        LocalizationManager.Get("shrine_4_b"),
                         () =>
                         {
                             AddKoban(35);
                             AudioManager.Instance?.PlayRelicPick();
-                            shrineEventUI.ShowOutcome("Küllerin arasında altın sikkeler buldun! +35 Koban.", _currentHp, MaxHp, CompleteShrineAndReturnToMap, Koban);
+                            shrineEventUI.ShowOutcome(LocalizationManager.Get("shrine_4_out_b"), _currentHp, MaxHp, CompleteShrineAndReturnToMap, Koban);
                         },
                         optionBInteractable: true,
-                        optionCText: "Kısa Bir Mola Ver (+10 HP)",
+                        optionCText: LocalizationManager.Get("shrine_4_c"),
                         onOptionC: () =>
                         {
                             _currentHp = Mathf.Min(MaxHp, _currentHp + 10);
                             AudioManager.Instance?.PlaySpellByType(SpellType.Heal);
                             OnRunStateChanged?.Invoke();
-                            shrineEventUI.ShowOutcome("Ocağın sıcaklığı yorgunluğunu aldı. +10 HP yenilendi.", _currentHp, MaxHp, CompleteShrineAndReturnToMap, Koban);
+                            shrineEventUI.ShowOutcome(LocalizationManager.Get("shrine_4_out_c"), _currentHp, MaxHp, CompleteShrineAndReturnToMap, Koban);
                         },
                         currentKoban: Koban);
                     break;
                 }
 
-                default: // 5: Gezgin Keşişin Sınavı
+                case 5: // Gezgin Keşişin Sınavı
                 {
                     bool canSacrifice = MaxHp > 35;
                     bool canDonate = Koban >= 20;
-                    string optALabel = canSacrifice
-                        ? "Yaşamından Fedakârlık Et (-10 Maks. Can → +40 Koban & Tılsım)"
-                        : "Fedakârlık Et (Maks. Can Yetersiz)";
-                    string optBLabel = canDonate
-                        ? "Bağış Yap (-20 Koban → +15 Maks. Can & +15 HP)"
-                        : "Bağış Yap (Yetersiz Koban: 20)";
+                    string optALabel = LocalizationManager.Get(canSacrifice ? "shrine_5_a_ok" : "shrine_5_a_no");
+                    string optBLabel = LocalizationManager.Get(canDonate ? "shrine_5_b_ok" : "shrine_5_b_no");
 
                     shrineEventUI.ShowEvent(
-                        "Gezgin Keşişin Sınavı",
-                        "Sislerin içinden sessiz bir keşiş belirip sana iki mühür uzatıyor...",
+                        LocalizationManager.Get("shrine_5_title"),
+                        LocalizationManager.Get("shrine_5_desc"),
                         _currentHp,
                         MaxHp,
                         optALabel,
@@ -852,7 +996,7 @@ namespace Game.Core
                             }
                             else
                             {
-                                shrineEventUI.ShowOutcome("Fedakârlığın ödüllendirildi! +40 Koban (Tüm Tılsımlar zaten açık).", _currentHp, MaxHp, CompleteShrineAndReturnToMap, Koban);
+                                shrineEventUI.ShowOutcome(LocalizationManager.Get("shrine_5_out_a_all"), _currentHp, MaxHp, CompleteShrineAndReturnToMap, Koban);
                             }
                         },
                         optBLabel,
@@ -868,10 +1012,120 @@ namespace Game.Core
                             combatController?.SetMaxPlayerHp(_currentMaxHp);
                             AudioManager.Instance?.PlaySpellByType(SpellType.Heal);
                             OnRunStateChanged?.Invoke();
-                            shrineEventUI.ShowOutcome("Keşişin duası yaşam gücünü artırdı! +15 Maks. Can ve +15 HP.", _currentHp, MaxHp, CompleteShrineAndReturnToMap, Koban);
+                            shrineEventUI.ShowOutcome(LocalizationManager.Get("shrine_5_out_b"), _currentHp, MaxHp, CompleteShrineAndReturnToMap, Koban);
                         },
                         optionBInteractable: canDonate,
-                        optionCText: "Başınla Selamlayıp Geç",
+                        optionCText: LocalizationManager.Get("shrine_5_c"),
+                        onOptionC: () =>
+                        {
+                            ProceduralSfxManager.PlayUiClickGlobal();
+                            shrineEventUI.Hide();
+                            CompleteShrineAndReturnToMap();
+                        },
+                        currentKoban: Koban);
+                    break;
+                }
+
+                case 6: // Unutulmuş Fırça Tapınağı
+                {
+                    shrineEventUI.ShowEvent(
+                        LocalizationManager.Get("shrine_6_title"),
+                        LocalizationManager.Get("shrine_6_desc"),
+                        _currentHp,
+                        MaxHp,
+                        LocalizationManager.Get("shrine_6_a"),
+                        true,
+                        () =>
+                        {
+                            _currentHp = Mathf.Max(1, _currentHp - 15);
+                            AudioManager.Instance?.PlayRelicPick();
+                            List<SpellData> upg = GetUpgradeableSpells();
+                            if (upg.Count > 0)
+                            {
+                                SpellData chosen = upg[UnityEngine.Random.Range(0, upg.Count)];
+                                UpgradeSpell(chosen);
+                                shrineEventUI.ShowOutcome(
+                                    LocalizationManager.Format("shrine_6_out_upg", LocalizationManager.GetSpellName(chosen)),
+                                    _currentHp, MaxHp, CompleteShrineAndReturnToMap, Koban);
+                            }
+                            else
+                            {
+                                _currentMaxHp += 15;
+                                _currentHp = Mathf.Min(_currentMaxHp, _currentHp + 15);
+                                combatController?.SetMaxPlayerHp(_currentMaxHp);
+                                OnRunStateChanged?.Invoke();
+                                shrineEventUI.ShowOutcome(
+                                    LocalizationManager.Get("shrine_6_out_all"),
+                                    _currentHp, MaxHp, CompleteShrineAndReturnToMap, Koban);
+                            }
+                        },
+                        LocalizationManager.Get("shrine_6_b"),
+                        () =>
+                        {
+                            AddKoban(30);
+                            _currentHp = Mathf.Min(MaxHp, _currentHp + 10);
+                            AudioManager.Instance?.PlaySpellByType(SpellType.Heal);
+                            OnRunStateChanged?.Invoke();
+                            shrineEventUI.ShowOutcome(
+                                LocalizationManager.Get("shrine_6_out_b"),
+                                _currentHp, MaxHp, CompleteShrineAndReturnToMap, Koban);
+                        },
+                        currentKoban: Koban);
+                    break;
+                }
+
+                default: // 7: Kırık Kılıç Sunağı
+                {
+                    bool canOfferKoban = Koban >= 25;
+                    bool canLoot = _currentHp > 12;
+                    string optALabel = LocalizationManager.Get(canOfferKoban ? "shrine_7_a_ok" : "shrine_7_a_no");
+                    string optBLabel = LocalizationManager.Get(canLoot ? "shrine_7_b_ok" : "shrine_7_b_no");
+
+                    shrineEventUI.ShowEvent(
+                        LocalizationManager.Get("shrine_7_title"),
+                        LocalizationManager.Get("shrine_7_desc"),
+                        _currentHp,
+                        MaxHp,
+                        optALabel,
+                        canOfferKoban,
+                        () =>
+                        {
+                            if (!TrySpendKoban(25)) return;
+                            AudioManager.Instance?.PlayRelicPick();
+                            List<RelicData> pool = relicManager != null ? relicManager.GetDraftChoices(1) : null;
+                            if (pool != null && pool.Count > 0)
+                            {
+                                RelicData granted = pool[0];
+                                relicManager.AddRelic(granted);
+                                OnRunStateChanged?.Invoke();
+                                shrineEventUI.ShowOutcome(
+                                    LocalizationManager.Format("shrine_7_out_relic", LocalizationManager.GetRelicName(granted), LocalizationManager.GetRelicDescription(granted)),
+                                    _currentHp, MaxHp, CompleteShrineAndReturnToMap, Koban);
+                            }
+                            else
+                            {
+                                _currentMaxHp += 15;
+                                _currentHp = Mathf.Min(_currentMaxHp, _currentHp + 15);
+                                combatController?.SetMaxPlayerHp(_currentMaxHp);
+                                OnRunStateChanged?.Invoke();
+                                shrineEventUI.ShowOutcome(
+                                    LocalizationManager.Get("shrine_0_out_all"),
+                                    _currentHp, MaxHp, CompleteShrineAndReturnToMap, Koban);
+                            }
+                        },
+                        optBLabel,
+                        () =>
+                        {
+                            _currentHp = Mathf.Max(1, _currentHp - 12);
+                            AddKoban(65);
+                            AudioManager.Instance?.PlayRelicPick();
+                            OnRunStateChanged?.Invoke();
+                            shrineEventUI.ShowOutcome(
+                                LocalizationManager.Get("shrine_7_out_loot"),
+                                _currentHp, MaxHp, CompleteShrineAndReturnToMap, Koban);
+                        },
+                        optionBInteractable: canLoot,
+                        optionCText: LocalizationManager.Get("shrine_7_c"),
                         onOptionC: () =>
                         {
                             ProceduralSfxManager.PlayUiClickGlobal();
@@ -886,7 +1140,7 @@ namespace Game.Core
 
         private int PickUnseenShrineEventIndex()
         {
-            const int TotalShrineEvents = 6;
+            const int TotalShrineEvents = 8;
             List<int> unseen = new List<int>();
             for (int i = 0; i < TotalShrineEvents; i++)
             {
@@ -1002,6 +1256,7 @@ namespace Game.Core
 
         private void HandleCombatEnded(CombatState finalState)
         {
+            AudioManager.Instance?.PlayMusic(MusicTrack.MenuAndMap);
             if (combatController != null)
             {
                 _currentHp = Mathf.Clamp(combatController.CurrentPlayerHp, 0, MaxHp);
@@ -1017,11 +1272,11 @@ namespace Game.Core
                         ? runStatsTracker.FinalizeRun(true, RunAttackDamageBonus, ActiveAscensionLevel)
                         : default;
                     combatHudUI?.ShowRunEndSummaryOverlay(
-                        "KOŞU ZAFERİ!",
+                        LocalizationManager.Get("res_run_victory"),
                         true,
                         summary,
                         relicManager != null ? relicManager.OwnedRelics : null,
-                        "Tekrar Oyna",
+                        LocalizationManager.Get("res_replay"),
                         StartNewRun,
                         ReturnToMainMenu);
                 }
@@ -1037,16 +1292,22 @@ namespace Game.Core
                         relicManager.NotifyTriggered(RelicId.MerchantPouch);
                     }
 
+                    if (relicManager != null && relicManager.HasRelic(RelicId.GoldenBrushTip))
+                    {
+                        earnedKoban += 12;
+                        relicManager.NotifyTriggered(RelicId.GoldenBrushTip);
+                    }
+
                     AddKoban(earnedKoban);
 
                     string victoryTitle = isElite
-                        ? $"ELİT ZAFERİ!\n+{earnedKoban} Koban"
-                        : $"ZAFER!\n+{earnedKoban} Koban";
+                        ? LocalizationManager.Format("res_elite_koban", earnedKoban)
+                        : LocalizationManager.Format("res_victory_koban", earnedKoban);
 
                     combatHudUI?.ShowCustomResultOverlay(
                         victoryTitle,
                         true,
-                        "Haritaya Dön",
+                        LocalizationManager.Get("res_return_map"),
                         ReturnToMapAfterCombat);
                 }
             }
@@ -1056,11 +1317,11 @@ namespace Game.Core
                     ? runStatsTracker.FinalizeRun(false, RunAttackDamageBonus, ActiveAscensionLevel)
                     : default;
                 combatHudUI?.ShowRunEndSummaryOverlay(
-                    "YENİLGİ",
+                    LocalizationManager.Get("res_defeat"),
                     false,
                     summary,
                     relicManager != null ? relicManager.OwnedRelics : null,
-                    "Tekrar Oyna",
+                    LocalizationManager.Get("res_replay"),
                     StartNewRun,
                     ReturnToMainMenu);
             }
@@ -1080,6 +1341,7 @@ namespace Game.Core
                 SelectNode,
                 ActiveAscensionLevel);
             relicHudBar?.SetVisible(true);
+            AudioManager.Instance?.PlayMusic(MusicTrack.MenuAndMap);
         }
 
         private void SetCombatVisible(bool visible)

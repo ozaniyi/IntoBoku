@@ -262,7 +262,7 @@ namespace Game.Combat
                     int healGain = Mathf.Max(0, _currentData.ritualHealAmount);
                     if (shieldGain > 0) AddShield(shieldGain);
                     if (healGain > 0) Heal(healGain);
-                    TriggerAttackLunge(0.35f, 0.22f);
+                    PlayShieldAnimation();
                     OnRitualPerformed?.Invoke(shieldGain, healGain);
                 }
                 else if (performIronShield && _currentData != null)
@@ -270,7 +270,7 @@ namespace Game.Combat
                     int shieldGain = CurrentEffectiveIronShieldAmount;
                     AddShield(shieldGain);
                     _nextAttackIsHeavyStrike = true;
-                    TriggerAttackLunge(0.30f, 0.20f);
+                    PlayShieldAnimation();
                     OnIronShieldPerformed?.Invoke(shieldGain);
                 }
                 else if (performMultiHit && _currentData != null)
@@ -674,6 +674,26 @@ namespace Game.Combat
                     StopAttackAnimRoutine();
                     _attackSpriteTimer = 0.25f;
                     ApplyActiveSprite();
+                }
+            }
+        }
+
+        /// <summary>
+        /// Plays the optional 3-frame shield-casting animation (e.g., Demir Keşiş / Gölge Rahip)
+        /// and smoothly returns to the Idle loop without triggering attackFrames.
+        /// Null/empty safe for enemies without shieldFrames.
+        /// </summary>
+        public void PlayShieldAnimation()
+        {
+            if (_usesCustomSprite && _currentData != null && _currentData.HasShieldFrames)
+            {
+                StopAttackAnimRoutine();
+                _attackSpriteTimer = 0f;
+                if (isActiveAndEnabled)
+                {
+                    _attackAnimRoutine = StartCoroutine(PlayAttackFramesRoutine(
+                        _currentData.shieldFrames,
+                        _currentData.shieldFrameDuration));
                 }
             }
         }

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Game.Audio;
 using Game.Combat;
+using Game.Core;
 using Game.Relics;
 using Game.Run;
 using UnityEngine;
@@ -67,6 +68,7 @@ namespace Game.UI
         private float _comboPunchTimer;
         private const float ComboPunchDuration = 0.22f;
         private GameObject _phaseTwoThresholdNotch;
+        private bool _isDarkBackdrop;
 
         private void Awake()
         {
@@ -299,26 +301,26 @@ namespace Game.UI
             if (runStatsText != null)
             {
                 string durationStr = RunStatsTracker.FormatDuration(summary.DurationSeconds);
-                string newComboTag = summary.IsNewBestCombo ? "  <color=#D4A359>YENİ REKOR!</color>" : string.Empty;
-                string newFloorTag = summary.IsNewBestFloor ? " <color=#D4A359>(YENİ!)</color>" : string.Empty;
+                string newComboTag = summary.IsNewBestCombo ? LocalizationManager.Get("stats_new_record") : string.Empty;
+                string newFloorTag = summary.IsNewBestFloor ? LocalizationManager.Get("stats_new_tag") : string.Empty;
                 string difficultyLine = summary.AscensionLevel > 0
-                    ? $"Zorluk: <color=#B3261E>{RunStatsTracker.GetAscensionName(summary.AscensionLevel)}</color>\n"
+                    ? LocalizationManager.Format("stats_difficulty", RunStatsTracker.GetAscensionName(summary.AscensionLevel))
                     : string.Empty;
                 string bonusLine = summary.AttackDamageBonus > 0
-                    ? $"\nMürekkep Bileme: +{summary.AttackDamageBonus} Hasar"
+                    ? LocalizationManager.Format("stats_sharpen", summary.AttackDamageBonus)
                     : string.Empty;
                 string unlockLine = summary.NewlyUnlockedAscension > 0
-                    ? $"\n<color=#D4A359>YENİ ZORLUK AÇILDI: LANET {RunStatsTracker.GetAscensionRoman(summary.NewlyUnlockedAscension)}!</color>"
+                    ? LocalizationManager.Format("stats_new_curse", RunStatsTracker.GetAscensionRoman(summary.NewlyUnlockedAscension))
                     : string.Empty;
 
                 runStatsText.supportRichText = true;
                 runStatsText.text =
                     difficultyLine +
-                    $"Süre: {durationStr}\n" +
-                    $"Çizilen Mühür: {summary.TotalSpellsCast} ({summary.PerfectDrawCount} Mükemmel)\n" +
-                    $"Ort. Doğruluk: %{summary.AverageAccuracyPercent}\n" +
-                    $"En Yüksek Akış: x{summary.MaxFlowCombo}{newComboTag}\n" +
-                    $"İlerleme: {summary.EnemiesDefeated} Düşman • Kat {summary.ReachedFloor}{newFloorTag}" +
+                    LocalizationManager.Format("stats_time", durationStr) + "\n" +
+                    LocalizationManager.Format("stats_casts", summary.TotalSpellsCast, summary.PerfectDrawCount) + "\n" +
+                    LocalizationManager.Format("stats_accuracy", summary.AverageAccuracyPercent) + "\n" +
+                    LocalizationManager.Format("stats_max_flow", summary.MaxFlowCombo, newComboTag) + "\n" +
+                    LocalizationManager.Format("stats_progress", summary.EnemiesDefeated, summary.ReachedFloor, newFloorTag) +
                     bonusLine +
                     unlockLine;
             }
@@ -523,28 +525,34 @@ namespace Game.UI
 
             if (enemy.IsNextActionRitual)
             {
-                enemyIntentText.text = "Ritüel (Kalkan + Şifa)";
+                enemyIntentText.text = LocalizationManager.Get("hud_intent_ritual");
             }
             else if (enemy.IsNextActionIronShield)
             {
-                enemyIntentText.text = $"Demir Kalkan: +{enemy.CurrentEffectiveIronShieldAmount}";
+                enemyIntentText.text = LocalizationManager.Format("hud_intent_iron_shield", enemy.CurrentEffectiveIronShieldAmount);
             }
             else if (enemy.IsNextActionHeavyStrike)
             {
-                enemyIntentText.text = $"Ağır Darbe: {enemy.CurrentEffectiveAttackDamage}";
+                enemyIntentText.text = LocalizationManager.Format("hud_intent_heavy_strike", enemy.CurrentEffectiveAttackDamage);
             }
             else if (enemy.IsNextActionMultiHit)
             {
-                enemyIntentText.text = $"Çift Hançer: {enemy.CurrentMultiHitCount}x{enemy.CurrentEffectiveMultiHitDamage}";
+                enemyIntentText.text = LocalizationManager.Format("hud_intent_twin", enemy.CurrentMultiHitCount, enemy.CurrentEffectiveMultiHitDamage);
             }
             else if (enemy.IsPhaseTwoActive)
             {
-                enemyIntentText.text = $"İmparator Kesiği: {enemy.CurrentEffectiveAttackDamage}";
+                enemyIntentText.text = LocalizationManager.Format("hud_intent_emperor", enemy.CurrentEffectiveAttackDamage);
             }
             else
             {
-                enemyIntentText.text = $"Saldırı: {enemy.CurrentEffectiveAttackDamage}";
+                enemyIntentText.text = LocalizationManager.Format("hud_intent_attack", enemy.CurrentEffectiveAttackDamage);
             }
+        }
+
+        public void SetDarkBackdropReadability(bool isDarkBackdrop)
+        {
+            _isDarkBackdrop = isDarkBackdrop;
+            RefreshEnemyInfoLabel();
         }
 
         private void RefreshEnemyInfoLabel()
@@ -555,29 +563,52 @@ namespace Game.UI
             }
 
             enemyInfoText.supportRichText = true;
-            string prefix = enemy.IsElite ? "<color=#B3261E>[ELİT]</color> " : string.Empty;
-            string label = prefix + enemy.EnemyName;
+            string eliteColor = _isDarkBackdrop ? "#F2A65A" : "#B3261E";
+            string prefix = enemy.IsElite ? $"<color={eliteColor}>{LocalizationManager.Get("hud_elite")}</color> " : string.Empty;
+            string label = prefix + LocalizationManager.GetEnemyName(enemy.CurrentData);
             if (enemy.FlatArmor > 0)
             {
-                label += $" [Zırh: {enemy.FlatArmor}]";
+                label += " " + LocalizationManager.Format("hud_armor", enemy.FlatArmor);
             }
 
             if (enemy.IsPhaseTwoActive)
             {
-                label += " [FAZ II]";
+                label += " " + LocalizationManager.Get("hud_phase2");
             }
             else if (enemy.IsEnraged)
             {
-                label += " [ÖFKELİ!]";
+                label += " " + LocalizationManager.Get("hud_enraged");
             }
 
             if (combatController != null && !combatController.IsPracticeMode && combatController.ActiveAscensionLevel > 0)
             {
-                label += $" <color=#B3261E>[L{combatController.ActiveAscensionLevel}]</color>";
+                label += $" <color={eliteColor}>[{RunStatsTracker.GetAscensionShortTag(combatController.ActiveAscensionLevel)}]</color>";
             }
 
             enemyInfoText.text = label;
-            enemyInfoText.color = (enemy.IsEnraged || enemy.IsPhaseTwoActive) ? enemyInfoEnragedColor : enemyInfoNormalColor;
+            if (_isDarkBackdrop)
+            {
+                enemyInfoText.color = (enemy.IsEnraged || enemy.IsPhaseTwoActive)
+                    ? new Color(0.96f, 0.72f, 0.42f, 1f) // bright gold-crimson on dark castle sky
+                    : new Color(0.937f, 0.902f, 0.835f, 1f); // #EFE6D5 parchment light
+            }
+            else
+            {
+                enemyInfoText.color = (enemy.IsEnraged || enemy.IsPhaseTwoActive) ? enemyInfoEnragedColor : enemyInfoNormalColor;
+            }
+
+            Outline infoOutline = enemyInfoText.GetComponent<Outline>();
+            if (_isDarkBackdrop)
+            {
+                if (infoOutline == null) infoOutline = enemyInfoText.gameObject.AddComponent<Outline>();
+                infoOutline.effectColor = new Color(0.094f, 0.078f, 0.110f, 0.95f); // #18141C deep ink contour
+                infoOutline.effectDistance = new Vector2(2.2f, -2.2f);
+                infoOutline.enabled = true;
+            }
+            else if (infoOutline != null)
+            {
+                infoOutline.enabled = false;
+            }
         }
 
         private void HandlePlayerHealthChanged(int current, int max)
@@ -607,15 +638,15 @@ namespace Game.UI
             {
                 if (shieldCharges > 0 && bonusShieldPoints > 0)
                 {
-                    shieldCountText.text = $"Kalkan: {shieldCharges} (+{bonusShieldPoints})";
+                    shieldCountText.text = LocalizationManager.Format("hud_shield_both", shieldCharges, bonusShieldPoints);
                 }
                 else if (bonusShieldPoints > 0)
                 {
-                    shieldCountText.text = $"Kalkan: +{bonusShieldPoints}";
+                    shieldCountText.text = LocalizationManager.Format("hud_shield_plus", bonusShieldPoints);
                 }
                 else
                 {
-                    shieldCountText.text = $"Kalkan: {shieldCharges}";
+                    shieldCountText.text = LocalizationManager.Format("hud_shield", shieldCharges);
                 }
 
                 shieldCountText.color = active ? shieldTextActiveColor : shieldTextInactiveColor;
@@ -656,13 +687,13 @@ namespace Game.UI
             {
                 if (showFocus)
                 {
-                    flowComboBadgeText.text = $"ODAK x{focusTier} (+%{bonusPct})";
+                    flowComboBadgeText.text = LocalizationManager.Format("hud_focus_badge", focusTier, bonusPct);
                 }
                 else
                 {
                     flowComboBadgeText.text = bonusPct > 0
-                        ? $"Akış x{combo} (+%{bonusPct})"
-                        : $"Akış x{combo}";
+                        ? LocalizationManager.Format("hud_flow_badge_pct", combo, bonusPct)
+                        : LocalizationManager.Format("hud_flow_badge", combo);
                 }
 
                 if (focusTier >= 3 || combo >= 8)
@@ -703,7 +734,7 @@ namespace Game.UI
                 enemyHpText.supportRichText = true;
                 int shield = enemy != null ? enemy.CurrentShield : 0;
                 enemyHpText.text = shield > 0
-                    ? $"{current} / {max}  <color=#D4A359>Kalkan: {shield}</color>"
+                    ? $"{current} / {max}  <color=#D4A359>{LocalizationManager.Format("hud_enemy_shield", shield)}</color>"
                     : $"{current} / {max}";
             }
         }

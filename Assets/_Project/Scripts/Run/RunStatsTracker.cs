@@ -1,5 +1,6 @@
 using System;
 using Game.Combat;
+using Game.Core;
 using UnityEngine;
 
 namespace Game.Run
@@ -98,13 +99,7 @@ namespace Game.Run
 
         public static string GetAscensionName(int level)
         {
-            switch (Mathf.Clamp(level, 0, MaxAscensionLevel))
-            {
-                case 1: return "Lanet I";
-                case 2: return "Lanet II";
-                case 3: return "Lanet III";
-                default: return "Normal";
-            }
+            return LocalizationManager.Get($"asc_{Mathf.Clamp(level, 0, MaxAscensionLevel)}_name");
         }
 
         public static string GetAscensionRoman(int level)
@@ -121,18 +116,12 @@ namespace Game.Run
         public static string GetAscensionShortTag(int level)
         {
             int clamped = Mathf.Clamp(level, 0, MaxAscensionLevel);
-            return clamped > 0 ? $"L{clamped}" : string.Empty;
+            return clamped > 0 ? LocalizationManager.Format("asc_tag_short", clamped) : string.Empty;
         }
 
         public static string GetAscensionSummary(int level)
         {
-            switch (Mathf.Clamp(level, 0, MaxAscensionLevel))
-            {
-                case 1: return "Düşmanlar +%15 Can, +%10 Hasar";
-                case 2: return "Düşmanlar +%15 Can, +%10 Hasar • 85 HP";
-                case 3: return "Düşmanlar +%25 Can, +%20 Hasar • 85 HP • +%20 Fiyat";
-                default: return "Standart koşu kuralları";
-            }
+            return LocalizationManager.Get($"asc_{Mathf.Clamp(level, 0, MaxAscensionLevel)}_sum");
         }
 
         public static float GetEnemyHpMultiplier(int level)

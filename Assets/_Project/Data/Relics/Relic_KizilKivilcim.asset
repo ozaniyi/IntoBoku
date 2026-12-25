@@ -1,0 +1,19 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ff13310669b4a4246953d8a7e7803bf7, type: 3}
+  m_Name: Relic_KizilKivilcim
+  m_EditorClassIdentifier: Assembly-CSharp::Game.Relics.RelicData
+  id: 14
+  displayName: "K\u0131z\u0131l K\u0131v\u0131lc\u0131m"
+  description: "Alev (\u706B) ve Zehir (\u5929) +%25 hasar verir; M\xFCkemmel \xE7izimler
+    +6 ek hasar ekler."
+  icon: {fileID: 21300000, guid: b5125fa8c9d9d244990fbd4187c99d29, type: 3}

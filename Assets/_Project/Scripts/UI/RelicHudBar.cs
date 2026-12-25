@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Game.Audio;
+using Game.Core;
 using Game.Relics;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -245,8 +246,8 @@ namespace Game.UI
             _inspectedRelic = relic;
             _tooltipOpenedFrame = Time.frameCount;
 
-            if (tooltipTitleText != null) tooltipTitleText.text = relic.displayName;
-            if (tooltipDescriptionText != null) tooltipDescriptionText.text = relic.description;
+            if (tooltipTitleText != null) tooltipTitleText.text = LocalizationManager.GetRelicName(relic);
+            if (tooltipDescriptionText != null) tooltipDescriptionText.text = LocalizationManager.GetRelicDescription(relic);
             if (tooltipRoot != null) tooltipRoot.SetActive(true);
         }
 

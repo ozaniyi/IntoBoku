@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using Game.Audio;
 using Game.Combat;
+using Game.Core;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -217,7 +218,7 @@ namespace Game.UI
 
             int strokes = spell.templateStrokes != null ? spell.templateStrokes.Count : 0;
             string cdText = spell.cooldownSeconds.ToString("0.0", CultureInfo.InvariantCulture);
-            string lockTag = isLocked ? "  [Sandıktan Açılır]" : (spell.isStarterSpell ? "" : "  [Sandık]");
+            string lockTag = isLocked ? $"  [{LocalizationManager.Get("codex_locked")}]" : (spell.isStarterSpell ? "" : $"  [{LocalizationManager.Get("map_node_chest")}]");
 
             // Right Top: Bold Title + Metadata
             GameObject titleGo = new GameObject("Title", typeof(RectTransform), typeof(CanvasRenderer), typeof(Text));
@@ -236,7 +237,7 @@ namespace Game.UI
             tTxt.horizontalOverflow = HorizontalWrapMode.Wrap;
             tTxt.verticalOverflow = VerticalWrapMode.Overflow;
             tTxt.color = isLocked ? new Color(0.32f, 0.28f, 0.24f, 0.80f) : SumiUiStyle.DeepInk;
-            tTxt.text = $"{spell.displayName}  ({strokes} Hamle • {cdText}s){lockTag}";
+            tTxt.text = $"{LocalizationManager.GetSpellName(spell)}  ({LocalizationManager.Format("codex_strokes", strokes)} • {cdText}s){lockTag}";
             tTxt.raycastTarget = false;
 
             // Right Bottom: Regular Description
@@ -256,7 +257,7 @@ namespace Game.UI
             dTxt.horizontalOverflow = HorizontalWrapMode.Wrap;
             dTxt.verticalOverflow = VerticalWrapMode.Overflow;
             dTxt.color = isLocked ? new Color(0.36f, 0.32f, 0.28f, 0.78f) : SumiUiStyle.DeepInk;
-            dTxt.text = DescribeSpell(spell);
+            dTxt.text = LocalizationManager.GetSpellShortEffect(spell);
             dTxt.raycastTarget = false;
         }
 

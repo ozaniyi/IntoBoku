@@ -1,4 +1,5 @@
 using Game.Audio;
+using Game.Core;
 using Game.Feedback;
 using UnityEngine;
 using UnityEngine.UI;
@@ -34,6 +35,7 @@ namespace Game.UI
             }
 
             HapticManager.OnHapticsStateChanged += HandleStateChanged;
+            LocalizationManager.OnLanguageChanged += RefreshVisual;
             RefreshVisual();
         }
 
@@ -45,6 +47,7 @@ namespace Game.UI
             }
 
             HapticManager.OnHapticsStateChanged -= HandleStateChanged;
+            LocalizationManager.OnLanguageChanged -= RefreshVisual;
         }
 
         private void HandleClicked()
@@ -76,7 +79,7 @@ namespace Game.UI
 
             if (labelText != null)
             {
-                labelText.text = enabled ? onLabel : offLabel;
+                labelText.text = LocalizationManager.Get(enabled ? "haptics_btn_on" : "haptics_btn_off");
             }
         }
     }

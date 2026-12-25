@@ -16,6 +16,10 @@ namespace Game.Relics
         GoldenSeal = 8,       // Altın Mühür: +4 Kalkan on every Perfect Draw (85%+)
         CalmMind = 9,         // Sakin Zihin: Preserves Flow Combo once per combat on draw failure
         MerchantPouch = 10,   // Tüccar Kesesi: +35% Koban from Normal & Elite combat victories
-        CrimsonBrush = 11     // Kızıl Fırça: Starts each combat with 10 enemy damage & Flow x1
+        CrimsonBrush = 11,    // Kızıl Fırça: Starts each combat with 10 enemy damage & Flow x1
+        BrokenSealEcho = 12,  // Kırık Mührün Yankısı: On enemy shield break, deal +18 dmg & gain +1 Focus
+        InkHeart = 13,        // Mürekkep Kalbi: At Focus x3, every successful spell grants +5 Shield
+        CrimsonSpark = 14,    // Kızıl Kıvılcım: Alev & Zehir +25% dmg, Perfect draws +6 bonus dmg
+        GoldenBrushTip = 15   // Altın Fırça Ucu: +12 Koban per victory & +25% Campfire Rest heal
     }
 }

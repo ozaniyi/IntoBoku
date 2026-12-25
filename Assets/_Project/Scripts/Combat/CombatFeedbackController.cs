@@ -1,4 +1,5 @@
 using Game.Audio;
+using Game.Core;
 using Game.Feedback;
 using Game.Recognition;
 using Game.UI;
@@ -341,7 +342,7 @@ namespace Game.Combat
         {
             AudioManager.Instance?.PlaySpellByType(SpellType.Shield);
             HapticManager.Instance?.Light();
-            floatingTextManager?.ShowRelicFeedback($"DEMİR KALKAN +{shieldGain}", new Color(0.831f, 0.639f, 0.349f, 1f));
+            floatingTextManager?.ShowRelicFeedback(LocalizationManager.Format("ft_iron_shield", shieldGain), new Color(0.831f, 0.639f, 0.349f, 1f));
         }
 
         private void HandleEnemyShieldAbsorbed(int absorbed, bool shieldBroken)

@@ -102,6 +102,11 @@ namespace Game.Combat
         [Min(0.02f)]
         public float attackFrameDuration = 0.13f;
 
+        public Sprite[] shieldFrames;
+
+        [Min(0.02f)]
+        public float shieldFrameDuration = 0.19f;
+
         public Sprite attackSprite;
         public Sprite hurtSprite;
         public Vector2 spriteOffset = Vector2.zero;
@@ -149,6 +154,27 @@ namespace Game.Combat
                 for (int i = 0; i < attackFrames.Length; i++)
                 {
                     if (attackFrames[i] != null)
+                    {
+                        return true;
+                    }
+                }
+
+                return false;
+            }
+        }
+
+        public bool HasShieldFrames
+        {
+            get
+            {
+                if (shieldFrames == null || shieldFrames.Length == 0)
+                {
+                    return false;
+                }
+
+                for (int i = 0; i < shieldFrames.Length; i++)
+                {
+                    if (shieldFrames[i] != null)
                     {
                         return true;
                     }

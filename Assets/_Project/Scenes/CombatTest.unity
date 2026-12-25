@@ -5417,6 +5417,11 @@ MonoBehaviour:
   ambienceVolume: 0.65
   defaultPitchMin: 0.94
   defaultPitchMax: 1.06
+  musicMenuAndMapClip: {fileID: 0}
+  musicBattleClip: {fileID: 0}
+  musicBossClip: {fileID: 0}
+  musicBaseGain: 0.5
+  musicCrossfadeDuration: 0.7
   ambienceClip: {fileID: 0}
   ambienceBaseGain: 0.42
   uiClickClip: {fileID: 8300000, guid: 17d48ab77c9f7414aaad415dae187d70, type: 3}
@@ -7760,6 +7765,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Game.UI.SpellDockUI
   drawingPad: {fileID: 1110423003}
   cooldownManager: {fileID: 1863843111}
+  combatController: {fileID: 0}
   kanjiGhostGuide: {fileID: 1476154157}
   sfxManager: {fileID: 0}
   slots:

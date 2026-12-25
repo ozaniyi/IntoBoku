@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Game.Audio;
+using Game.Core;
 using Game.Feedback;
 using Game.Relics;
 using UnityEngine;
@@ -137,7 +138,7 @@ namespace Game.UI
                 nameTxt.alignment = TextAnchor.LowerLeft;
                 nameTxt.color = SumiUiStyle.DeepInk;
                 nameTxt.raycastTarget = false;
-                nameTxt.text = relic.displayName;
+                nameTxt.text = LocalizationManager.GetRelicName(relic);
 
                 GameObject descGo = new GameObject("DescriptionText", typeof(RectTransform), typeof(CanvasRenderer), typeof(Text));
                 descGo.transform.SetParent(cardGo.transform, false);
@@ -155,7 +156,7 @@ namespace Game.UI
                 descTxt.verticalOverflow = VerticalWrapMode.Overflow;
                 descTxt.color = SumiUiStyle.DeepInk;
                 descTxt.raycastTarget = false;
-                descTxt.text = relic.description;
+                descTxt.text = LocalizationManager.GetRelicDescription(relic);
 
                 // Press highlight: switches UIFrame_3 -> UIFrame_5 while touched
                 EventTrigger trigger = cardGo.AddComponent<EventTrigger>();

@@ -1,5 +1,6 @@
 using System;
 using Game.Audio;
+using Game.Core;
 using Game.Feedback;
 using Game.Run;
 using UnityEngine;
@@ -19,6 +20,8 @@ namespace Game.UI
         [SerializeField] private Button dojoButton;
         [SerializeField] private Button codexButton;
         [SerializeField] private Button settingsButton;
+        [SerializeField] private Button languageToggleButton;
+        [SerializeField] private Text languageToggleLabel;
         [SerializeField] private Button quitButton;
         [SerializeField] private Text careerRecordsText;
         [SerializeField] private SettingsUI settingsUI;
@@ -51,12 +54,13 @@ namespace Game.UI
             if (dojoButton != null) dojoButton.onClick.AddListener(HandleDojoClicked);
             if (codexButton != null) codexButton.onClick.AddListener(HandleCodexClicked);
             if (settingsButton != null) settingsButton.onClick.AddListener(HandleSettingsClicked);
+            if (languageToggleButton != null) languageToggleButton.onClick.AddListener(HandleLanguageToggleClicked);
             if (quitButton != null) quitButton.onClick.AddListener(HandleQuitClicked);
             if (ascensionPrevButton != null) ascensionPrevButton.onClick.AddListener(HandleAscensionPrevClicked);
             if (ascensionNextButton != null) ascensionNextButton.onClick.AddListener(HandleAscensionNextClicked);
 
-            RefreshAscensionSelector();
-            RefreshCareerRecordsBanner();
+            LocalizationManager.OnLanguageChanged += RefreshLocalizedTexts;
+            RefreshLocalizedTexts();
         }
 
         private void OnDisable()
@@ -65,9 +69,42 @@ namespace Game.UI
             if (dojoButton != null) dojoButton.onClick.RemoveListener(HandleDojoClicked);
             if (codexButton != null) codexButton.onClick.RemoveListener(HandleCodexClicked);
             if (settingsButton != null) settingsButton.onClick.RemoveListener(HandleSettingsClicked);
+            if (languageToggleButton != null) languageToggleButton.onClick.RemoveListener(HandleLanguageToggleClicked);
             if (quitButton != null) quitButton.onClick.RemoveListener(HandleQuitClicked);
             if (ascensionPrevButton != null) ascensionPrevButton.onClick.RemoveListener(HandleAscensionPrevClicked);
             if (ascensionNextButton != null) ascensionNextButton.onClick.RemoveListener(HandleAscensionNextClicked);
+            LocalizationManager.OnLanguageChanged -= RefreshLocalizedTexts;
+        }
+
+        private void RefreshLocalizedTexts()
+        {
+            SetButtonText(playButton, LocalizationManager.Get("menu_play"));
+            SetButtonText(dojoButton, LocalizationManager.Get("menu_dojo"));
+            SetButtonText(codexButton, LocalizationManager.Get("menu_codex"));
+            SetButtonText(quitButton, LocalizationManager.Get("menu_quit"));
+            SetButtonText(settingsButton, LocalizationManager.Get("menu_settings"));
+
+            if (languageToggleLabel != null)
+            {
+                languageToggleLabel.text = LocalizationManager.IsEnglish ? "EN" : "TR";
+            }
+
+            RefreshAscensionSelector();
+            RefreshCareerRecordsBanner();
+        }
+
+        private static void SetButtonText(Button btn, string text)
+        {
+            if (btn == null) return;
+            Text lbl = btn.GetComponentInChildren<Text>(true);
+            if (lbl != null) lbl.text = text;
+        }
+
+        private void HandleLanguageToggleClicked()
+        {
+            LocalizationManager.ToggleLanguage();
+            ProceduralSfxManager.PlayUiClickGlobal();
+            HapticManager.Instance?.Light();
         }
 
         public void Show(Action onPlayClicked, Action onCodexClicked, Action onDojoClicked = null)
@@ -153,8 +190,15 @@ namespace Game.UI
 
             careerRecordsText.gameObject.SetActive(true);
             int maxAsc = RunStatsTracker.MaxAscensionUnlocked;
-            string ascPart = maxAsc > 0 ? $"  •  En Yüksek Lanet: {RunStatsTracker.GetAscensionRoman(maxAsc)}" : string.Empty;
-            careerRecordsText.text = $"Zafer: {RunStatsTracker.CareerTotalVictories}  •  En İyi Kat: {RunStatsTracker.CareerBestFloor}  •  Rekor Akış: x{RunStatsTracker.CareerBestCombo}{ascPart}";
+            string ascPart = maxAsc > 0
+                ? LocalizationManager.Format("menu_career_curse", RunStatsTracker.GetAscensionRoman(maxAsc))
+                : string.Empty;
+            careerRecordsText.text = LocalizationManager.Format(
+                "menu_career",
+                RunStatsTracker.CareerTotalVictories,
+                RunStatsTracker.CareerBestFloor,
+                RunStatsTracker.CareerBestCombo,
+                ascPart);
         }
 
         public void Hide()

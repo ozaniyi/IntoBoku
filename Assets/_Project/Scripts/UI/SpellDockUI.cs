@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using Game.Audio;
 using Game.Combat;
+using Game.Core;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -28,6 +29,7 @@ namespace Game.UI
         [Header("References")]
         [SerializeField] private DrawingPad drawingPad;
         [SerializeField] private SpellCooldownManager cooldownManager;
+        [SerializeField] private CombatController combatController;
         [SerializeField] private KanjiGhostGuide kanjiGhostGuide;
         [SerializeField] private ProceduralSfxManager sfxManager;
 
@@ -63,6 +65,11 @@ namespace Game.UI
                 cooldownManager = FindFirstObjectByType<SpellCooldownManager>();
             }
 
+            if (combatController == null)
+            {
+                combatController = FindFirstObjectByType<CombatController>(FindObjectsInactive.Include);
+            }
+
             if (kanjiGhostGuide == null)
             {
                 kanjiGhostGuide = FindFirstObjectByType<KanjiGhostGuide>(FindObjectsInactive.Include);
@@ -84,6 +91,7 @@ namespace Game.UI
                 cooldownManager.OnCooldownFinished += HandleCooldownFinished;
                 cooldownManager.OnCooldownsReset += RefreshAllSlots;
             }
+            LocalizationManager.OnLanguageChanged += BindSpells;
         }
 
         private void OnDisable()
@@ -94,6 +102,7 @@ namespace Game.UI
                 cooldownManager.OnCooldownFinished -= HandleCooldownFinished;
                 cooldownManager.OnCooldownsReset -= RefreshAllSlots;
             }
+            LocalizationManager.OnLanguageChanged -= BindSpells;
         }
 
         private void Start()
@@ -147,6 +156,27 @@ namespace Game.UI
                     slot.kanjiIconImage.gameObject.SetActive(useIcon);
                 }
 
+                bool isUpgraded = combatController != null && combatController.IsSpellUpgraded(spell);
+                string localizedSpellName = LocalizationManager.GetSpellName(spell);
+                string formattedName = isUpgraded ? $"{localizedSpellName}+" : localizedSpellName;
+                Color nameColor = isUpgraded ? new Color(0.831f, 0.639f, 0.349f, 1f) : SumiUiStyle.DeepInk;
+
+                if (slot.backgroundImage != null)
+                {
+                    Outline goldBorder = slot.backgroundImage.GetComponent<Outline>();
+                    if (isUpgraded)
+                    {
+                        if (goldBorder == null) goldBorder = slot.backgroundImage.gameObject.AddComponent<Outline>();
+                        goldBorder.effectColor = new Color(0.831f, 0.639f, 0.349f, 0.95f); // #D4A359 gold border
+                        goldBorder.effectDistance = new Vector2(2.5f, -2.5f);
+                        goldBorder.enabled = true;
+                    }
+                    else if (goldBorder != null)
+                    {
+                        goldBorder.enabled = false;
+                    }
+                }
+
                 string glyph = ResolveKanjiGlyph(spell);
                 if (slot.kanjiText != null)
                 {
@@ -163,7 +193,8 @@ namespace Game.UI
 
                     if (slot.nameText != null)
                     {
-                        slot.nameText.text = spell.displayName;
+                        slot.nameText.text = formattedName;
+                        slot.nameText.color = nameColor;
                     }
                 }
                 else if (slot.nameText != null)
@@ -174,8 +205,9 @@ namespace Game.UI
                     }
 
                     slot.nameText.text = useIcon || string.IsNullOrEmpty(glyph)
-                        ? spell.displayName
-                        : $"{glyph}\n{spell.displayName}";
+                        ? formattedName
+                        : $"{glyph}\n{formattedName}";
+                    slot.nameText.color = nameColor;
                 }
             }
         }

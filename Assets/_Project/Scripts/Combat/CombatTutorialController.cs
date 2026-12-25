@@ -237,7 +237,7 @@ namespace Game.Combat
 
         private bool ShouldRunFirstCombatTutorial()
         {
-            if (!enableFirstCombatTutorial)
+            if (!enableFirstCombatTutorial || TutorialController.IsAnyTutorialActive || TutorialController.IsTutorialCompleted)
             {
                 return false;
             }

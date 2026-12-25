@@ -1,6 +1,7 @@
 using System;
 using Game.Audio;
 using Game.Combat;
+using Game.Core;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
@@ -61,6 +62,8 @@ namespace Game.UI
             if (settingsButton != null) settingsButton.onClick.AddListener(HandleSettingsClicked);
             if (mainMenuButton != null) mainMenuButton.onClick.AddListener(HandleMainMenuClicked);
             if (sfxVolumeSlider != null) sfxVolumeSlider.onValueChanged.AddListener(HandleVolumeChanged);
+            LocalizationManager.OnLanguageChanged += RefreshLocalizedTexts;
+            RefreshLocalizedTexts();
         }
 
         private void OnDisable()
@@ -71,6 +74,33 @@ namespace Game.UI
             if (settingsButton != null) settingsButton.onClick.RemoveListener(HandleSettingsClicked);
             if (mainMenuButton != null) mainMenuButton.onClick.RemoveListener(HandleMainMenuClicked);
             if (sfxVolumeSlider != null) sfxVolumeSlider.onValueChanged.RemoveListener(HandleVolumeChanged);
+            LocalizationManager.OnLanguageChanged -= RefreshLocalizedTexts;
+        }
+
+        private void RefreshLocalizedTexts()
+        {
+            if (pausePanelRoot != null)
+            {
+                Transform titleTr = pausePanelRoot.transform.Find("CardFrame/CardFill/TitleText");
+                if (titleTr != null)
+                {
+                    Text t = titleTr.GetComponent<Text>();
+                    if (t != null) t.text = LocalizationManager.Get("pause_title");
+                }
+            }
+
+            SetBtnLabel(resumeButton, "pause_resume");
+            SetBtnLabel(codexButton, "menu_codex");
+            SetBtnLabel(settingsButton, "menu_settings");
+            SetBtnLabel(mainMenuButton, "pause_main_menu");
+            SyncVolumeUi();
+        }
+
+        private static void SetBtnLabel(Button btn, string key)
+        {
+            if (btn == null) return;
+            Text lbl = btn.GetComponentInChildren<Text>(true);
+            if (lbl != null) lbl.text = LocalizationManager.Get(key);
         }
 
         private void OnDestroy()
@@ -273,7 +303,7 @@ namespace Game.UI
             if (sfxVolumeLabel != null)
             {
                 int pct = Mathf.RoundToInt(Mathf.Clamp01(volume) * 100f);
-                sfxVolumeLabel.text = $"Ses Seviyesi: %{pct}";
+                sfxVolumeLabel.text = LocalizationManager.Format("pause_sfx_vol", pct);
             }
         }
     }

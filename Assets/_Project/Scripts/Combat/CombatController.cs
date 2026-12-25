@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using Game.Core;
 using Game.Recognition;
 using Game.Relics;
 using Game.Run;
@@ -81,6 +82,7 @@ namespace Game.Combat
         private int _runAttackDamageBonus;
         private int _activeAscensionLevel;
         private bool _calmMindUsedThisCombat;
+        private readonly HashSet<string> _upgradedSpellIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         private CombatState _state = CombatState.Active;
         private EnemyData _currentEnemyData;
         private int _currentEnemyIndex;
@@ -136,6 +138,7 @@ namespace Game.Combat
             if (enemy != null)
             {
                 enemy.OnAttackTriggered += HandleEnemyAttack;
+                enemy.OnShieldAbsorbed += HandleEnemyShieldAbsorbedForRelics;
                 enemy.OnDied += HandleEnemyDied;
             }
         }
@@ -151,6 +154,7 @@ namespace Game.Combat
             if (enemy != null)
             {
                 enemy.OnAttackTriggered -= HandleEnemyAttack;
+                enemy.OnShieldAbsorbed -= HandleEnemyShieldAbsorbedForRelics;
                 enemy.OnDied -= HandleEnemyDied;
             }
         }
@@ -223,6 +227,29 @@ namespace Game.Combat
         public void SetRunAttackDamageBonus(int bonus)
         {
             _runAttackDamageBonus = Mathf.Max(0, bonus);
+        }
+
+        public bool IsSpellUpgraded(SpellData spell)
+        {
+            return !_isPracticeMode &&
+                   spell != null &&
+                   !string.IsNullOrEmpty(spell.spellId) &&
+                   _upgradedSpellIds.Contains(spell.spellId);
+        }
+
+        public void SetUpgradedSpellIds(IEnumerable<string> ids)
+        {
+            _upgradedSpellIds.Clear();
+            if (ids == null) return;
+            foreach (string id in ids)
+            {
+                if (!string.IsNullOrEmpty(id)) _upgradedSpellIds.Add(id);
+            }
+        }
+
+        public void ClearUpgradedSpells()
+        {
+            _upgradedSpellIds.Clear();
         }
 
         /// <summary>
@@ -485,6 +512,12 @@ namespace Game.Combat
                         relicManager.NotifyTriggered(RelicId.IronEarth);
                     }
 
+                    if (IsSpellUpgraded(spell))
+                    {
+                        // Toprak+ (Seviye II): +35% shield bonus
+                        extraShield += Mathf.CeilToInt(Mathf.Max(10, 10 + extraShield) * 0.35f);
+                    }
+
                     if (drawMasteryMultiplier > 1.001f)
                     {
                         int baseShieldValue = extraShield > 0 ? extraShield : 10;
@@ -507,7 +540,10 @@ namespace Game.Combat
                         enemy.TakeDamage(ApplyDamageModifiers(spell, spell.damage, triggerSharpBrush, drawMasteryMultiplier));
                         if (!enemy.IsDead)
                         {
-                            enemy.PushbackAttackTimer(spell.stunPushbackPercent);
+                            float pushback = IsSpellUpgraded(spell)
+                                ? Mathf.Clamp01(spell.stunPushbackPercent * 1.25f)
+                                : spell.stunPushbackPercent;
+                            enemy.PushbackAttackTimer(pushback);
                         }
                     }
                     break;
@@ -522,7 +558,10 @@ namespace Game.Combat
 
                         if (!enemy.IsDead && spell.dotDamagePerTick > 0 && spell.dotDurationSeconds > 0f)
                         {
-                            enemy.ApplyPoison(spell.dotDamagePerTick, spell.dotDurationSeconds);
+                            int dotTick = IsSpellUpgraded(spell)
+                                ? Mathf.CeilToInt(spell.dotDamagePerTick * 1.30f)
+                                : spell.dotDamagePerTick;
+                            enemy.ApplyPoison(dotTick, spell.dotDurationSeconds);
                         }
                     }
                     break;
@@ -530,9 +569,12 @@ namespace Game.Combat
                 case SpellType.Heal:
                     if (spell.healAmount > 0)
                     {
-                        int finalHeal = drawMasteryMultiplier > 1.001f
-                            ? Mathf.CeilToInt(spell.healAmount * drawMasteryMultiplier)
+                        int baseHeal = IsSpellUpgraded(spell)
+                            ? Mathf.CeilToInt(spell.healAmount * 1.35f)
                             : spell.healAmount;
+                        int finalHeal = drawMasteryMultiplier > 1.001f
+                            ? Mathf.CeilToInt(baseHeal * drawMasteryMultiplier)
+                            : baseHeal;
                         int beforeHp = _currentPlayerHp;
                         _currentPlayerHp = Mathf.Min(maxPlayerHp, _currentPlayerHp + finalHeal);
                         OnPlayerHealthChanged?.Invoke(_currentPlayerHp, maxPlayerHp);
@@ -564,7 +606,17 @@ namespace Game.Combat
                 OnShieldChanged?.Invoke(_shieldCharges);
                 OnShieldDetailedChanged?.Invoke(_shieldCharges, _bonusShieldPoints);
                 relicManager.NotifyTriggered(RelicId.GoldenSeal);
-                OnRelicCustomFeedback?.Invoke("+4 KALKAN", new Color(0.831f, 0.639f, 0.349f, 1f));
+                OnRelicCustomFeedback?.Invoke(LocalizationManager.Format("ft_shield_gain", 4), new Color(0.831f, 0.639f, 0.349f, 1f));
+            }
+
+            // Mürekkep Kalbi (InkHeart): At ODAK x3, every successful draw grants +5 Shield
+            if (FocusTier >= 3 && RelicsActive && relicManager.HasRelic(RelicId.InkHeart))
+            {
+                _bonusShieldPoints += 5;
+                OnShieldChanged?.Invoke(_shieldCharges);
+                OnShieldDetailedChanged?.Invoke(_shieldCharges, _bonusShieldPoints);
+                relicManager.NotifyTriggered(RelicId.InkHeart);
+                OnRelicCustomFeedback?.Invoke(LocalizationManager.Format("ft_shield_gain", 5), new Color(0.831f, 0.639f, 0.349f, 1f));
             }
 
             OnComboChanged?.Invoke(_currentCombo, comboBonus);
@@ -584,11 +636,34 @@ namespace Game.Combat
             {
                 _calmMindUsedThisCombat = true;
                 relicManager.NotifyTriggered(RelicId.CalmMind);
-                OnRelicCustomFeedback?.Invoke("Akış Korundu!", new Color(0.831f, 0.639f, 0.349f, 1f));
+                OnRelicCustomFeedback?.Invoke(LocalizationManager.Get("ft_flow_saved"), new Color(0.831f, 0.639f, 0.349f, 1f));
                 return;
             }
 
             ResetCombo();
+        }
+
+        private void HandleEnemyShieldAbsorbedForRelics(int absorbed, bool shieldBroken)
+        {
+            if (!shieldBroken || _state != CombatState.Active || !RelicsActive)
+            {
+                return;
+            }
+
+            // Kırık Mührün Yankısı (BrokenSealEcho): On shield break, +18 bonus dmg & +1 Focus
+            if (relicManager.HasRelic(RelicId.BrokenSealEcho))
+            {
+                FocusTier = Mathf.Min(3, FocusTier + 1);
+                float bonus = Mathf.Max(GetComboBonusMultiplier(_currentCombo), FocusTier * 0.10f);
+                OnComboChanged?.Invoke(_currentCombo, bonus);
+                relicManager.NotifyTriggered(RelicId.BrokenSealEcho);
+                OnRelicCustomFeedback?.Invoke(LocalizationManager.Get("ft_echo"), new Color(0.831f, 0.639f, 0.349f, 1f));
+
+                if (enemy != null && !enemy.IsDead)
+                {
+                    enemy.TakeDamage(18, ignoreArmor: true);
+                }
+            }
         }
 
         private int ApplyDamageModifiers(SpellData spell, int baseDamage, bool triggerSharpBrush, float drawMasteryMultiplier)
@@ -599,6 +674,13 @@ namespace Game.Combat
             }
 
             int modified = baseDamage;
+
+            // Seviye II (+) Kanji Upgrade scaling
+            if (IsSpellUpgraded(spell))
+            {
+                float upgradeMult = spell.spellType == SpellType.Stun ? 1.25f : 1.30f;
+                modified = Mathf.CeilToInt(modified * upgradeMult);
+            }
 
             // Campfire Ink Sharpening (+N flat damage to all damaging spells in normal runs only)
             if (!_isPracticeMode && _runAttackDamageBonus > 0)
@@ -627,6 +709,28 @@ namespace Game.Combat
                 {
                     modified = Mathf.RoundToInt(modified * 1.30f);
                     relicManager.NotifyTriggered(RelicId.EmberSeal);
+                }
+
+                // Kızıl Kıvılcım (CrimsonSpark): Alev & Zehir +25% dmg, Perfect draws +6 bonus dmg
+                if (relicManager.HasRelic(RelicId.CrimsonSpark))
+                {
+                    bool triggeredSpark = false;
+                    if (spell.spellId == "alev" || spell.spellId == "zehir" || spell.spellType == SpellType.Poison)
+                    {
+                        modified = Mathf.RoundToInt(modified * 1.25f);
+                        triggeredSpark = true;
+                    }
+
+                    if (LastCastWasPerfect)
+                    {
+                        modified += 6;
+                        triggeredSpark = true;
+                    }
+
+                    if (triggeredSpark)
+                    {
+                        relicManager.NotifyTriggered(RelicId.CrimsonSpark);
+                    }
                 }
 
                 // Keskin Fırça: Every 3rd consecutive draw +35% damage

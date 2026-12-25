@@ -264,6 +264,27 @@ namespace Game.Editor
                     StyleText(combatKoban.Find("KobanText"), boldFont, new Color(0.831f, 0.639f, 0.349f, 1f)); // #D4A359 gold
                 }
 
+                // TutorialHud overlay -> UIFrame_1 banner/card, UIFrame_2 Skip, UIFrame_5 Continue
+                Transform tutHud = hud.Find("TutorialHud");
+                if (tutHud != null)
+                {
+                    Transform banner = tutHud.Find("TutorialBanner");
+                    if (banner != null)
+                    {
+                        SumiUiStyle.ApplySlicedFrame(banner.GetComponent<Image>(), frame1, Color.white);
+                        StyleText(banner.Find("BannerText"), boldFont, SumiUiStyle.DeepInk);
+                    }
+                    StyleButton(tutHud.Find("SkipTutorialButton"), frame2, boldFont, SumiUiStyle.ParchmentLight);
+                    Transform compCard = tutHud.Find("TutorialCompleteOverlay/CompleteCard");
+                    if (compCard != null)
+                    {
+                        SumiUiStyle.ApplySlicedFrame(compCard.GetComponent<Image>(), frame1, Color.white);
+                        StyleText(compCard.Find("TitleText"), boldFont, SumiUiStyle.DeepInk);
+                        StyleText(compCard.Find("SubtitleText"), regularFont, SumiUiStyle.DeepInk);
+                        StyleButton(compCard.Find("ContinueButton"), frame5, boldFont, SumiUiStyle.ParchmentLight);
+                    }
+                }
+
                 // CombatHudUI shield inner fill, FlowComboBadge & high-contrast colors
                 Transform flowBadgeTr = hud.Find("FlowComboBadge");
                 if (flowBadgeTr != null)
@@ -392,6 +413,7 @@ namespace Game.Editor
                     StyleButton(mm.Find("QuitButton"), frame2, boldFont, SumiUiStyle.ParchmentLight);
                     StyleButton(mm.Find("AudioMuteButton"), frame2, boldFont, SumiUiStyle.ParchmentLight);
                     StyleButton(mm.Find("SettingsButton"), frame2, boldFont, SumiUiStyle.ParchmentLight);
+                    StyleButton(mm.Find("LanguageToggleButton"), frame2, boldFont, SumiUiStyle.ParchmentLight);
                     StyleText(mm.Find("CareerRecordsText"), regularFont, SumiUiStyle.DeepInk);
 
                     Transform ascRoot = mm.Find("AscensionSelector");
@@ -543,6 +565,12 @@ namespace Game.Editor
                             StyleText(outcome.Find("OutcomeText"), boldFont, SumiUiStyle.DeepInk);
                             StyleButton(outcome.Find("ReturnToMapButton"), frame5, boldFont, SumiUiStyle.ParchmentLight);
                         }
+
+                        Transform picker = cfCard.Find("UpgradePickerGroup");
+                        if (picker != null)
+                        {
+                            StyleButton(picker.Find("UpgradeBackButton"), frame2, boldFont, SumiUiStyle.ParchmentLight);
+                        }
                     }
 
                     CampfireUI cfUI = campfirePanel.GetComponent<CampfireUI>();
@@ -551,6 +579,8 @@ namespace Game.Editor
                         var cfSO = new SerializedObject(cfUI);
                         cfSO.FindProperty("optionNormalSprite").objectReferenceValue = frame3;
                         cfSO.FindProperty("optionPressedSprite").objectReferenceValue = frame5;
+                        cfSO.FindProperty("boldFont").objectReferenceValue = boldFont;
+                        cfSO.FindProperty("regularFont").objectReferenceValue = regularFont;
                         cfSO.ApplyModifiedPropertiesWithoutUndo();
                         EditorUtility.SetDirty(cfUI);
                     }
@@ -724,8 +754,10 @@ namespace Game.Editor
                         StyleText(sCard.Find("AmbienceRow/PercentText"), boldFont, new Color(0.55f, 0.38f, 0.08f, 1f));
                         StyleText(sCard.Find("SfxRow/Label"), boldFont, SumiUiStyle.DeepInk);
                         StyleText(sCard.Find("SfxRow/PercentText"), boldFont, new Color(0.55f, 0.38f, 0.08f, 1f));
+                        StyleButton(sCard.Find("LanguageButton"), frame2, boldFont, SumiUiStyle.ParchmentLight);
                         StyleButton(sCard.Find("ScreenShakeButton"), frame5, boldFont, SumiUiStyle.ParchmentLight);
                         StyleButton(sCard.Find("HapticsButton"), frame5, boldFont, SumiUiStyle.ParchmentLight);
+                        StyleButton(sCard.Find("ReplayTutorialButton"), frame2, boldFont, SumiUiStyle.ParchmentLight);
                         StyleButton(sCard.Find("CloseButton"), frame5, boldFont, SumiUiStyle.ParchmentLight);
                     }
 

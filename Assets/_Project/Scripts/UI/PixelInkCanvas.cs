@@ -20,13 +20,13 @@ namespace Game.UI
         [SerializeField, Min(32)] private int textureWidth = 135;
 
         [Header("Sumi-e Brush Settings")]
-        [SerializeField] private float pressStartRadius = 2.3f;
-        [SerializeField] private float slowBrushRadius = 2.35f;
+        [SerializeField] private float pressStartRadius = 2.55f;
+        [SerializeField] private float slowBrushRadius = 2.65f;
         [SerializeField] private float fastBrushRadius = 1.15f;
-        [SerializeField] private float slowSpeedThreshold = 35f;
-        [SerializeField] private float fastSpeedThreshold = 250f;
-        [SerializeField, Range(0f, 0.25f)] private float splatterChance = 0.045f;
-        [SerializeField] private float tailLengthPixels = 2.6f;
+        [SerializeField] private float slowSpeedThreshold = 30f;
+        [SerializeField] private float fastSpeedThreshold = 235f;
+        [SerializeField, Range(0f, 0.25f)] private float splatterChance = 0.055f;
+        [SerializeField] private float tailLengthPixels = 3.2f;
 
         [Header("Fade Durations")]
         [SerializeField] private float matchFadeDuration = 0.22f;
@@ -48,6 +48,7 @@ namespace Game.UI
         private Vector2 _lastTexPos;
         private Vector2 _lastDirection;
         private float _lastSampleTime;
+        private float _smoothedSpeed;
         private float _currentRadius;
 
         private bool _isFading;
@@ -116,9 +117,12 @@ namespace Game.UI
             _lastTexPos = texPos;
             _lastDirection = Vector2.zero;
             _lastSampleTime = Time.unscaledTime;
+            _smoothedSpeed = 0f;
             _currentRadius = pressStartRadius;
 
             StampBrush(texPos, _currentRadius, 0.12f);
+            // Subtle 2-3 micro ink droplets on brush press for tactile Sumi-e authenticity
+            StampPressMicroSplatter(texPos, 2);
             ApplyIfDirty();
         }
 
@@ -149,11 +153,12 @@ namespace Game.UI
 
             float now = Time.unscaledTime;
             float dt = Mathf.Max(0.004f, now - _lastSampleTime);
-            float speed = dist / dt;
+            float rawSpeed = dist / dt;
+            _smoothedSpeed = Mathf.Lerp(_smoothedSpeed, rawSpeed, 0.35f);
 
-            float speedT = Mathf.InverseLerp(slowSpeedThreshold, fastSpeedThreshold, speed);
+            float speedT = Mathf.InverseLerp(slowSpeedThreshold, fastSpeedThreshold, _smoothedSpeed);
             float targetRadius = Mathf.Lerp(slowBrushRadius, fastBrushRadius, speedT);
-            float dryness = Mathf.InverseLerp(slowSpeedThreshold * 1.6f, fastSpeedThreshold, speed);
+            float dryness = Mathf.InverseLerp(slowSpeedThreshold * 1.5f, fastSpeedThreshold, _smoothedSpeed);
 
             Vector2 dir = delta / dist;
             int steps = Mathf.Max(1, Mathf.CeilToInt(dist / 0.45f));
@@ -162,16 +167,16 @@ namespace Game.UI
             {
                 float frac = (float)s / steps;
                 Vector2 samplePos = Vector2.Lerp(_lastTexPos, texPos, frac);
-                float interpRadius = Mathf.Lerp(_currentRadius, targetRadius, frac * 0.45f);
+                float interpRadius = Mathf.Lerp(_currentRadius, targetRadius, frac * 0.35f);
                 StampBrush(samplePos, interpRadius, dryness);
 
-                if (speed > fastSpeedThreshold * 0.72f && UnityEngine.Random.value < splatterChance)
+                if (_smoothedSpeed > fastSpeedThreshold * 0.68f && UnityEngine.Random.value < splatterChance)
                 {
                     StampSplatter(samplePos, dir);
                 }
             }
 
-            _currentRadius = Mathf.Lerp(_currentRadius, targetRadius, 0.45f);
+            _currentRadius = Mathf.Lerp(_currentRadius, targetRadius, 0.35f);
             _lastDirection = dir;
             _lastTexPos = texPos;
             _lastSampleTime = now;
@@ -193,19 +198,42 @@ namespace Game.UI
 
             if (_lastDirection.sqrMagnitude > 0.01f)
             {
-                const int tailSteps = 4;
+                const int tailSteps = 5;
                 for (int i = 1; i <= tailSteps; i++)
                 {
                     float frac = (float)i / tailSteps;
                     Vector2 tailPos = _lastTexPos + _lastDirection * (tailLengthPixels * frac);
-                    float tailRadius = Mathf.Lerp(_currentRadius * 0.78f, 0.52f, frac);
-                    StampBrush(tailPos, tailRadius, Mathf.Lerp(0.45f, 0.92f, frac));
+                    float tailRadius = Mathf.Lerp(_currentRadius * 0.78f, 0.45f, frac);
+                    StampBrush(tailPos, tailRadius, Mathf.Lerp(0.42f, 0.94f, frac));
+                }
+
+                if (_smoothedSpeed > fastSpeedThreshold * 0.55f)
+                {
+                    Vector2 tipPos = _lastTexPos + _lastDirection * tailLengthPixels;
+                    StampPressMicroSplatter(tipPos, 2);
                 }
 
                 ApplyIfDirty();
             }
 
             _isStrokeActive = false;
+        }
+
+        private void StampPressMicroSplatter(Vector2 center, int count)
+        {
+            for (int i = 0; i < count; i++)
+            {
+                float ang = UnityEngine.Random.Range(0f, Mathf.PI * 2f);
+                float dist = UnityEngine.Random.Range(2.4f, 4.6f);
+                int px = Mathf.RoundToInt(center.x + Mathf.Cos(ang) * dist);
+                int py = Mathf.RoundToInt(center.y + Mathf.Sin(ang) * dist);
+                if (px >= 0 && px < _texWidth && py >= 0 && py < _texHeight)
+                {
+                    _pixels[py * _texWidth + px] = CoreInkColor;
+                    _isDirty = true;
+                    _hasInk = true;
+                }
+            }
         }
 
         /// <summary>

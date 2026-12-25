@@ -1,4 +1,5 @@
 using Game.Audio;
+using Game.Core;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -34,6 +35,7 @@ namespace Game.UI
             }
 
             AudioManager.OnMuteStateChanged += HandleMuteChanged;
+            LocalizationManager.OnLanguageChanged += RefreshVisual;
             RefreshVisual();
         }
 
@@ -45,6 +47,7 @@ namespace Game.UI
             }
 
             AudioManager.OnMuteStateChanged -= HandleMuteChanged;
+            LocalizationManager.OnLanguageChanged -= RefreshVisual;
         }
 
         private void HandleClicked()
@@ -75,7 +78,7 @@ namespace Game.UI
 
             if (labelText != null)
             {
-                labelText.text = muted ? offLabel : onLabel;
+                labelText.text = LocalizationManager.Get(muted ? "audio_btn_off" : "audio_btn_on");
             }
         }
     }

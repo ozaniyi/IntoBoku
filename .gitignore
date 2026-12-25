@@ -61,6 +61,13 @@ sysinfo.txt
 *.aab
 *.unitypackage
 *.app
+*.mp4
+
+# Signing keys & local secrets
+*.keystore
+*.jks
+.env
+.env.*
 
 # Crashlytics generated file
 crashlytics-build.properties

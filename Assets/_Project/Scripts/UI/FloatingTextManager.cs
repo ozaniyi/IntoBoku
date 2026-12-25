@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Game.Core;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -128,22 +129,22 @@ namespace Game.UI
         {
             if (shieldBroken)
             {
-                SpawnNormalized(new Vector2(0.50f, 0.67f), "SAVUNMA KIRILDI!", new Color(0.831f, 0.639f, 0.349f, 1f), 48, 0.95f, 95f, false, punchScale: 1.58f, arcRangeX: 0f);
+                SpawnNormalized(new Vector2(0.50f, 0.67f), LocalizationManager.Get("ft_guard_broken"), new Color(0.831f, 0.639f, 0.349f, 1f), 48, 0.95f, 95f, false, punchScale: 1.58f, arcRangeX: 0f);
             }
             else
             {
-                SpawnNormalized(new Vector2(0.50f, 0.67f), $"KALKAN -{absorbed}", new Color(0.82f, 0.85f, 0.89f, 1f), 40, 0.80f, 80f, true, punchScale: 1.32f, arcRangeX: 30f);
+                SpawnNormalized(new Vector2(0.50f, 0.67f), LocalizationManager.Format("ft_shield_hit", absorbed), new Color(0.82f, 0.85f, 0.89f, 1f), 40, 0.80f, 80f, true, punchScale: 1.32f, arcRangeX: 30f);
             }
         }
 
         public void ShowEnemyStunned()
         {
-            SpawnNormalized(new Vector2(0.50f, 0.66f), "BASTIRILDI!", stunColor, 44, 0.80f, 80f, false);
+            SpawnNormalized(new Vector2(0.50f, 0.66f), LocalizationManager.Get("ft_suppressed"), stunColor, 44, 0.80f, 80f, false);
         }
 
         public void ShowPlayerShieldGain(int amount)
         {
-            SpawnNormalized(new Vector2(0.61f, 0.91f), $"+{amount} KALKAN", shieldColor, 40, 0.80f, 90f, false);
+            SpawnNormalized(new Vector2(0.61f, 0.91f), LocalizationManager.Format("ft_shield_gain", amount), shieldColor, 40, 0.80f, 90f, false);
         }
 
         public void ShowRelicFeedback(string message, Color color)
@@ -158,7 +159,7 @@ namespace Game.UI
 
         public void ShowPlayerBlocked()
         {
-            SpawnNormalized(new Vector2(0.50f, 0.88f), "BLOKLANDI!", shieldColor, 46, 0.80f, 95f, false);
+            SpawnNormalized(new Vector2(0.50f, 0.88f), LocalizationManager.Get("ft_blocked"), shieldColor, 46, 0.80f, 95f, false);
         }
 
         public void ShowPlayerHeal(int amount)
@@ -183,29 +184,31 @@ namespace Game.UI
 
         public void ShowPadCooldownWarning()
         {
-            SpawnNormalized(new Vector2(0.50f, 0.48f), "BEKLEMEDE", warningColor, 38, 0.65f, 70f, false);
+            SpawnNormalized(new Vector2(0.50f, 0.48f), LocalizationManager.Get("ft_cooldown"), warningColor, 38, 0.65f, 70f, false);
         }
 
         public void ShowPadInvalidWarning()
         {
-            SpawnNormalized(new Vector2(0.50f, 0.48f), "Tekrar dene", invalidColor, 36, 0.65f, 65f, false);
+            SpawnNormalized(new Vector2(0.50f, 0.48f), LocalizationManager.Get("ft_retry"), invalidColor, 36, 0.65f, 65f, false);
         }
 
         public void ShowBossPhaseTwo(string announcement)
         {
-            string msg = string.IsNullOrEmpty(announcement) ? "FAZ II: KIZIL ÖFKE" : announcement;
+            string msg = LocalizationManager.IsEnglish || string.IsNullOrEmpty(announcement)
+                ? LocalizationManager.Get("ft_phase2_default")
+                : announcement;
             SpawnNormalized(new Vector2(0.50f, 0.78f), msg, new Color(0.702f, 0.149f, 0.118f, 1f), 50, 1.30f, 75f, false);
         }
 
         public void ShowEnemyRitual(int shieldAmount, int healAmount)
         {
-            string msg = $"+{shieldAmount} Kalkan  +{healAmount} HP";
+            string msg = LocalizationManager.Format("ft_ritual", shieldAmount, healAmount);
             SpawnNormalized(new Vector2(0.50f, 0.76f), msg, new Color(0.831f, 0.639f, 0.349f, 1f), 38, 0.95f, 80f, false);
         }
 
         public void ShowPerfectDraw()
         {
-            SpawnNormalized(new Vector2(0.50f, 0.64f), "Mükemmel!", new Color(0.831f, 0.639f, 0.349f, 1f), 46, 0.85f, 75f, false);
+            SpawnNormalized(new Vector2(0.50f, 0.64f), LocalizationManager.Get("ft_perfect"), new Color(0.831f, 0.639f, 0.349f, 1f), 46, 0.85f, 75f, false);
         }
 
         public void ClearAll()

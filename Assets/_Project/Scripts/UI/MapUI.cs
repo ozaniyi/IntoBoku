@@ -2,7 +2,9 @@ using System;
 using System.Collections.Generic;
 using Game.Audio;
 using Game.Combat;
+using Game.Core;
 using Game.Map;
+using Game.Run;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -174,9 +176,10 @@ namespace Game.UI
                 }
 
                 floorStatusText.supportRichText = true;
+                string baseFloor = LocalizationManager.Format("map_floor", floor, MapGenerator.TotalRows);
                 floorStatusText.text = ascensionLevel > 0
-                    ? $"Kat: {floor}/{MapGenerator.TotalRows} <color=#D4A359>• L{ascensionLevel}</color>"
-                    : $"Kat: {floor}/{MapGenerator.TotalRows}";
+                    ? $"{baseFloor} <color=#D4A359>• {RunStatsTracker.GetAscensionShortTag(ascensionLevel)}</color>"
+                    : baseFloor;
             }
         }
 
@@ -573,7 +576,7 @@ namespace Game.UI
                 case MapNodeType.Merchant:
                     return "Tüccar";
                 case MapNodeType.Boss:
-                    return node.assignedEnemy != null ? node.assignedEnemy.enemyName : "BOSS";
+                    return node.assignedEnemy != null ? LocalizationManager.GetEnemyName(node.assignedEnemy) : LocalizationManager.Get("map_node_boss");
                 default:
                     return node.nodeType.ToString();
             }

@@ -4,6 +4,14 @@ using UnityEngine;
 
 namespace Game.Audio
 {
+    public enum MusicTrack
+    {
+        None,
+        MenuAndMap,
+        Battle,
+        Boss
+    }
+
     public enum AmbienceIntensity
     {
         Calm,
@@ -45,7 +53,14 @@ namespace Game.Audio
         [SerializeField] private float defaultPitchMin = 0.94f;
         [SerializeField] private float defaultPitchMax = 1.06f;
 
-        [Header("Ambience")]
+        [Header("Dynamic Music (Dual-AudioSource Crossfade)")]
+        [SerializeField] private AudioClip musicMenuAndMapClip; // Ink and Stone
+        [SerializeField] private AudioClip musicBattleClip;     // Shadow Strike
+        [SerializeField] private AudioClip musicBossClip;       // Shadow Blade
+        [SerializeField, Range(0.05f, 1f)] private float musicBaseGain = 0.50f;
+        [SerializeField, Range(0.1f, 2.0f)] private float musicCrossfadeDuration = 0.70f;
+
+        [Header("Ambience (Optional)")]
         [SerializeField] private AudioClip ambienceClip;
         [SerializeField, Range(0.05f, 1f)] private float ambienceBaseGain = 0.42f;
 
@@ -88,13 +103,18 @@ namespace Game.Audio
         public bool IsMuted => _isMuted;
         public float MasterVolume => masterVolume;
         public float AmbienceVolume => ambienceVolume;
+        public float MusicVolume => ambienceVolume;
+        public MusicTrack CurrentMusicTrack => _currentMusicTrack;
 
         private AudioSource _audioSource;
-        private AudioSource _ambienceSource;
+        private AudioSource _musicSourceA;
+        private AudioSource _musicSourceB;
+        private bool _usingSourceA = true;
+        private MusicTrack _currentMusicTrack = MusicTrack.None;
+        private bool _isCrossfading;
+        private float _crossfadeElapsed;
+        private float _fadeOutStartWeight;
         private bool _isMuted;
-        private AmbienceIntensity _ambienceIntensity = AmbienceIntensity.Calm;
-        private float _targetAmbienceScale = 1f;
-        private float _targetAmbiencePitch = 1f;
 
         private void Awake()
         {
@@ -121,69 +141,165 @@ namespace Game.Audio
                 ambienceVolume = Mathf.Clamp01(PlayerPrefs.GetFloat(AmbienceVolumePrefKey, 0.65f));
             }
 
-            SetupAmbienceSource();
+            SetupMusicSources();
         }
 
         private void Start()
         {
-            StartAmbienceIfReady();
+            if (_currentMusicTrack == MusicTrack.None && musicMenuAndMapClip != null)
+            {
+                PlayMusic(MusicTrack.MenuAndMap);
+            }
         }
 
         private void Update()
         {
-            if (_ambienceSource == null || ambienceClip == null)
+            UpdateMusicCrossfadeAndVolume();
+        }
+
+        private void SetupMusicSources()
+        {
+            AudioSource[] existing = GetComponents<AudioSource>();
+            for (int i = 0; i < existing.Length; i++)
+            {
+                if (existing[i] == _audioSource) continue;
+                if (_musicSourceA == null) _musicSourceA = existing[i];
+                else if (_musicSourceB == null) _musicSourceB = existing[i];
+            }
+
+            if (_musicSourceA == null) _musicSourceA = gameObject.AddComponent<AudioSource>();
+            if (_musicSourceB == null) _musicSourceB = gameObject.AddComponent<AudioSource>();
+
+            ConfigureMusicSource(_musicSourceA);
+            ConfigureMusicSource(_musicSourceB);
+        }
+
+        private static void ConfigureMusicSource(AudioSource src)
+        {
+            src.playOnAwake = false;
+            src.loop = true;
+            src.spatialBlend = 0f;
+            src.volume = 0f;
+            src.pitch = 1f;
+        }
+
+        public void PlayMusic(MusicTrack track, bool forceRestart = false)
+        {
+            if (_musicSourceA == null || _musicSourceB == null)
+            {
+                SetupMusicSources();
+            }
+
+            AudioSource active = _usingSourceA ? _musicSourceA : _musicSourceB;
+            if (track == MusicTrack.None)
+            {
+                _currentMusicTrack = MusicTrack.None;
+                _isCrossfading = true;
+                _crossfadeElapsed = 0f;
+                _fadeOutStartWeight = 1f;
+                return;
+            }
+
+            AudioClip targetClip = ResolveMusicClip(track);
+            if (targetClip == null)
             {
                 return;
             }
 
-            float targetVol = _isMuted
-                ? 0f
-                : Mathf.Clamp01(ambienceVolume * ambienceBaseGain * _targetAmbienceScale);
-            float dt = Time.unscaledDeltaTime;
-            _ambienceSource.volume = Mathf.MoveTowards(_ambienceSource.volume, targetVol, dt * 1.4f);
-            _ambienceSource.pitch = Mathf.Lerp(_ambienceSource.pitch, _targetAmbiencePitch, Mathf.Clamp01(dt * 3.0f));
+            // Seamless continuation if already playing the same track (unless Boss / forceRestart)
+            bool mustRestart = forceRestart || track == MusicTrack.Boss;
+            if (!mustRestart && _currentMusicTrack == track && active.clip == targetClip && active.isPlaying)
+            {
+                return;
+            }
+
+            AudioSource incoming = _usingSourceA ? _musicSourceB : _musicSourceA;
+            AudioSource outgoing = active;
+
+            _usingSourceA = !_usingSourceA;
+            _currentMusicTrack = track;
+
+            incoming.clip = targetClip;
+            incoming.time = 0f;
+            incoming.pitch = 1f;
+            incoming.volume = 0f;
+            incoming.Play();
+
+            float targetMax = GetEffectiveMusicVolume();
+            _fadeOutStartWeight = targetMax > 0.001f ? Mathf.Clamp01(outgoing.volume / targetMax) : (outgoing.isPlaying ? 1f : 0f);
+            _crossfadeElapsed = 0f;
+            _isCrossfading = true;
         }
 
-        private void SetupAmbienceSource()
+        private void UpdateMusicCrossfadeAndVolume()
         {
-            AudioSource[] sources = GetComponents<AudioSource>();
-            for (int i = 0; i < sources.Length; i++)
+            if (_musicSourceA == null || _musicSourceB == null)
             {
-                if (sources[i] != _audioSource)
+                return;
+            }
+
+            AudioSource incoming = _usingSourceA ? _musicSourceA : _musicSourceB;
+            AudioSource outgoing = _usingSourceA ? _musicSourceB : _musicSourceA;
+            float maxVol = GetEffectiveMusicVolume();
+
+            if (_isCrossfading)
+            {
+                _crossfadeElapsed += Time.unscaledDeltaTime;
+                float t = Mathf.Clamp01(_crossfadeElapsed / Mathf.Max(0.05f, musicCrossfadeDuration));
+
+                if (_currentMusicTrack == MusicTrack.None)
                 {
-                    _ambienceSource = sources[i];
-                    break;
+                    incoming.volume = 0f;
+                    outgoing.volume = Mathf.Lerp(_fadeOutStartWeight * maxVol, 0f, t);
+                }
+                else
+                {
+                    incoming.volume = maxVol * t;
+                    outgoing.volume = _fadeOutStartWeight * maxVol * (1f - t);
+                }
+
+                if (t >= 1f)
+                {
+                    _isCrossfading = false;
+                    if (outgoing.isPlaying)
+                    {
+                        outgoing.Stop();
+                    }
+                    outgoing.volume = 0f;
+                    if (_currentMusicTrack == MusicTrack.None && incoming.isPlaying)
+                    {
+                        incoming.Stop();
+                    }
                 }
             }
-
-            if (_ambienceSource == null)
+            else
             {
-                _ambienceSource = gameObject.AddComponent<AudioSource>();
+                if (incoming.isPlaying)
+                {
+                    incoming.volume = maxVol;
+                }
+                outgoing.volume = 0f;
             }
-
-            _ambienceSource.playOnAwake = false;
-            _ambienceSource.loop = true;
-            _ambienceSource.spatialBlend = 0f;
-            _ambienceSource.clip = ambienceClip;
-            _ambienceSource.volume = _isMuted ? 0f : Mathf.Clamp01(ambienceVolume * ambienceBaseGain);
-            _ambienceSource.pitch = 1f;
         }
 
-        private void StartAmbienceIfReady()
+        private float GetEffectiveMusicVolume()
         {
-            if (_ambienceSource == null || ambienceClip == null)
+            if (_isMuted)
             {
-                return;
+                return 0f;
             }
 
-            if (_ambienceSource.clip != ambienceClip)
-            {
-                _ambienceSource.clip = ambienceClip;
-            }
+            return Mathf.Clamp01(ambienceVolume * musicBaseGain);
+        }
 
-            if (!_ambienceSource.isPlaying)
+        private AudioClip ResolveMusicClip(MusicTrack track)
+        {
+            switch (track)
             {
-                _ambienceSource.Play();
+                case MusicTrack.MenuAndMap: return musicMenuAndMapClip != null ? musicMenuAndMapClip : ambienceClip;
+                case MusicTrack.Battle: return musicBattleClip;
+                case MusicTrack.Boss: return musicBossClip != null ? musicBossClip : musicBattleClip;
+                default: return null;
             }
         }
 
@@ -205,6 +321,7 @@ namespace Game.Audio
             _isMuted = muted;
             PlayerPrefs.SetInt(MutePrefKey, _isMuted ? 1 : 0);
             PlayerPrefs.Save();
+            UpdateMusicCrossfadeAndVolume();
             OnMuteStateChanged?.Invoke(_isMuted);
         }
 
@@ -230,28 +347,13 @@ namespace Game.Audio
             ambienceVolume = Mathf.Clamp01(volume);
             PlayerPrefs.SetFloat(AmbienceVolumePrefKey, ambienceVolume);
             PlayerPrefs.Save();
-            StartAmbienceIfReady();
+            UpdateMusicCrossfadeAndVolume();
             OnAmbienceVolumeChanged?.Invoke(ambienceVolume);
         }
 
         public void SetAmbienceIntensity(AmbienceIntensity intensity)
         {
-            _ambienceIntensity = intensity;
-            switch (intensity)
-            {
-                case AmbienceIntensity.Boss:
-                    _targetAmbienceScale = 1.18f;
-                    _targetAmbiencePitch = 1.03f;
-                    break;
-                case AmbienceIntensity.BossPhase2:
-                    _targetAmbienceScale = 1.32f;
-                    _targetAmbiencePitch = 1.08f;
-                    break;
-                default:
-                    _targetAmbienceScale = 1.0f;
-                    _targetAmbiencePitch = 1.0f;
-                    break;
-            }
+            // Kept for backward compatibility; dynamic tracks switch cleanly via PlayMusic(MusicTrack).
         }
 
         public void PlaySfx(AudioClip clip, float volumeScale = 1f, bool randomizePitch = true)

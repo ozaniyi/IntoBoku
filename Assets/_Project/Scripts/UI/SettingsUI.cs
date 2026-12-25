@@ -1,4 +1,5 @@
 using Game.Audio;
+using Game.Core;
 using Game.Feedback;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -15,14 +16,19 @@ namespace Game.UI
     {
         [Header("Panel")]
         [SerializeField] private GameObject panelRoot;
+        [SerializeField] private Text titleText;
 
         [Header("Audio Sliders")]
+        [SerializeField] private Text ambienceTitleText;
         [SerializeField] private Slider ambienceSlider;
         [SerializeField] private Text ambiencePercentText;
+        [SerializeField] private Text sfxTitleText;
         [SerializeField] private Slider sfxSlider;
         [SerializeField] private Text sfxPercentText;
 
         [Header("Toggles")]
+        [SerializeField] private Button languageButton;
+        [SerializeField] private Text languageLabel;
         [SerializeField] private Button screenShakeButton;
         [SerializeField] private Image screenShakeButtonImage;
         [SerializeField] private Text screenShakeLabel;
@@ -32,6 +38,7 @@ namespace Game.UI
         [SerializeField] private Text hapticsLabel;
 
         [Header("Footer")]
+        [SerializeField] private Button replayTutorialButton;
         [SerializeField] private Button closeButton;
 
         [Header("Theme Sprites")]
@@ -56,18 +63,24 @@ namespace Game.UI
         {
             if (ambienceSlider != null) ambienceSlider.onValueChanged.AddListener(HandleAmbienceChanged);
             if (sfxSlider != null) sfxSlider.onValueChanged.AddListener(HandleSfxChanged);
+            if (languageButton != null) languageButton.onClick.AddListener(HandleLanguageToggle);
             if (screenShakeButton != null) screenShakeButton.onClick.AddListener(HandleScreenShakeToggle);
             if (hapticsButton != null) hapticsButton.onClick.AddListener(HandleHapticsToggle);
+            if (replayTutorialButton != null) replayTutorialButton.onClick.AddListener(HandleReplayTutorialClicked);
             if (closeButton != null) closeButton.onClick.AddListener(HandleCloseClicked);
+            LocalizationManager.OnLanguageChanged += RefreshAllControls;
         }
 
         private void OnDisable()
         {
             if (ambienceSlider != null) ambienceSlider.onValueChanged.RemoveListener(HandleAmbienceChanged);
             if (sfxSlider != null) sfxSlider.onValueChanged.RemoveListener(HandleSfxChanged);
+            if (languageButton != null) languageButton.onClick.RemoveListener(HandleLanguageToggle);
             if (screenShakeButton != null) screenShakeButton.onClick.RemoveListener(HandleScreenShakeToggle);
             if (hapticsButton != null) hapticsButton.onClick.RemoveListener(HandleHapticsToggle);
+            if (replayTutorialButton != null) replayTutorialButton.onClick.RemoveListener(HandleReplayTutorialClicked);
             if (closeButton != null) closeButton.onClick.RemoveListener(HandleCloseClicked);
+            LocalizationManager.OnLanguageChanged -= RefreshAllControls;
         }
 
         public void Show()
@@ -96,6 +109,22 @@ namespace Game.UI
 
         private void RefreshAllControls()
         {
+            if (titleText != null) titleText.text = LocalizationManager.Get("settings_title");
+            if (ambienceTitleText != null) ambienceTitleText.text = LocalizationManager.Get("settings_music");
+            if (sfxTitleText != null) sfxTitleText.text = LocalizationManager.Get("settings_sfx");
+            if (languageLabel != null) languageLabel.text = LocalizationManager.Get("settings_lang");
+
+            if (replayTutorialButton != null)
+            {
+                Text lbl = replayTutorialButton.GetComponentInChildren<Text>(true);
+                if (lbl != null) lbl.text = LocalizationManager.Get("settings_replay_tut");
+            }
+            if (closeButton != null)
+            {
+                Text lbl = closeButton.GetComponentInChildren<Text>(true);
+                if (lbl != null) lbl.text = LocalizationManager.Get("settings_close");
+            }
+
             float ambVol = AudioManager.Instance != null
                 ? AudioManager.Instance.AmbienceVolume
                 : PlayerPrefs.GetFloat(AudioManager.AmbienceVolumePrefKey, 0.65f);
@@ -113,7 +142,7 @@ namespace Game.UI
                 AudioManager.ScreenShakeEnabled,
                 screenShakeButtonImage,
                 screenShakeLabel,
-                "Ekran Sarsıntısı");
+                LocalizationManager.Get("settings_shake"));
 
             bool hapticsOn = HapticManager.Instance != null
                 ? HapticManager.Instance.IsEnabled
@@ -122,14 +151,14 @@ namespace Game.UI
                 hapticsOn,
                 hapticsButtonImage,
                 hapticsLabel,
-                "Dokunmatik Titreşim");
+                LocalizationManager.Get("settings_haptics"));
         }
 
         private void RefreshToggleVisual(bool isOn, Image bg, Text lbl, string title)
         {
             if (lbl != null)
             {
-                lbl.text = $"{title}: {(isOn ? "Açık" : "Kapalı")}";
+                lbl.text = $"{title}: {LocalizationManager.Get(isOn ? "state_on" : "state_off")}";
                 lbl.color = SumiUiStyle.ParchmentLight;
             }
 
@@ -181,13 +210,20 @@ namespace Game.UI
             }
         }
 
+        private void HandleLanguageToggle()
+        {
+            LocalizationManager.ToggleLanguage();
+            AudioManager.Instance?.PlayUiClick();
+            HapticManager.Instance?.Light();
+        }
+
         private void HandleScreenShakeToggle()
         {
             bool next = !AudioManager.ScreenShakeEnabled;
             AudioManager.SetScreenShakeEnabled(next);
             AudioManager.Instance?.PlayUiClick();
             HapticManager.Instance?.Light();
-            RefreshToggleVisual(next, screenShakeButtonImage, screenShakeLabel, "Ekran Sarsıntısı");
+            RefreshToggleVisual(next, screenShakeButtonImage, screenShakeLabel, LocalizationManager.Get("settings_shake"));
         }
 
         private void HandleHapticsToggle()
@@ -206,7 +242,16 @@ namespace Game.UI
             }
 
             AudioManager.Instance?.PlayUiClick();
-            RefreshToggleVisual(next, hapticsButtonImage, hapticsLabel, "Dokunmatik Titreşim");
+            RefreshToggleVisual(next, hapticsButtonImage, hapticsLabel, LocalizationManager.Get("settings_haptics"));
+        }
+
+        private void HandleReplayTutorialClicked()
+        {
+            AudioManager.Instance?.PlayUiClick();
+            HapticManager.Instance?.Light();
+            Hide();
+            RunManager runMgr = FindFirstObjectByType<RunManager>(FindObjectsInactive.Include);
+            runMgr?.StartInteractiveTutorial();
         }
 
         private void HandleCloseClicked()

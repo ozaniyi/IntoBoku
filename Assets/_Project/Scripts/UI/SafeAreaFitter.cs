@@ -39,6 +39,18 @@ namespace Game.UI
             ApplyIfChanged(force: false);
         }
 
+        /// <summary>
+        /// Updates the authored base anchors (e.g., when Dojo shifts HUD bars below DojoTopBar)
+        /// and immediately re-applies Screen.safeArea mapping so OnEnable never snaps them back.
+        /// </summary>
+        public void OverrideInitialAnchors(Vector2 anchorMin, Vector2 anchorMax)
+        {
+            CaptureInitialAnchors();
+            _initialAnchorMin = anchorMin;
+            _initialAnchorMax = anchorMax;
+            ApplyIfChanged(force: true);
+        }
+
         private void CaptureInitialAnchors()
         {
             if (_capturedInitial)

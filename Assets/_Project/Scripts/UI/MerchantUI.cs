@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Game.Audio;
 using Game.Combat;
+using Game.Core;
 using Game.Feedback;
 using Game.Relics;
 using Game.Run;
@@ -149,7 +150,13 @@ namespace Game.UI
 
             if (titleText != null)
             {
-                titleText.text = "GEZGİN TÜCCAR";
+                titleText.text = LocalizationManager.Get("merch_title");
+            }
+
+            if (returnToMapButton != null)
+            {
+                Text lbl = returnToMapButton.GetComponentInChildren<Text>(true);
+                if (lbl != null) lbl.text = LocalizationManager.Get("res_return_map");
             }
 
             RefreshAllUI();
@@ -339,26 +346,26 @@ namespace Game.UI
             switch (offer.kind)
             {
                 case OfferKind.Relic:
-                    title = offer.relic != null ? offer.relic.displayName : "Tılsım";
-                    desc = offer.relic != null ? offer.relic.description : string.Empty;
+                    title = offer.relic != null ? LocalizationManager.GetRelicName(offer.relic) : "Relic";
+                    desc = offer.relic != null ? LocalizationManager.GetRelicDescription(offer.relic) : string.Empty;
                     icon = offer.relic != null ? offer.relic.icon : null;
                     break;
 
                 case OfferKind.MaxHpFallback:
-                    title = $"+{MaxHpFallbackAmount} Maks. Can";
-                    desc = $"Maksimum canın kalıcı +{MaxHpFallbackAmount} artar ve yenilenir.";
+                    title = LocalizationManager.Format("merch_maxhp_name", MaxHpFallbackAmount);
+                    desc = LocalizationManager.Format("merch_maxhp_desc", MaxHpFallbackAmount);
                     icon = maxHpFallbackIconSprite;
                     break;
 
                 case OfferKind.Sharpen:
-                    title = "Mürekkep Bileme";
-                    desc = $"Koşu boyu tüm saldırı büyülerine +{SharpenBonusAmount} Hasar.";
+                    title = LocalizationManager.Get("merch_sharpen_name");
+                    desc = LocalizationManager.Format("merch_sharpen_desc", SharpenBonusAmount);
                     icon = sharpenIconSprite;
                     break;
 
                 default: // HealPotion
-                    title = "Şifa İksiri";
-                    desc = $"+{HealPotionAmount} HP yeniler.";
+                    title = LocalizationManager.Get("merch_potion_name");
+                    desc = LocalizationManager.Format("merch_potion_desc", HealPotionAmount);
                     icon = healPotionIconSprite;
                     break;
             }
@@ -412,17 +419,17 @@ namespace Game.UI
             {
                 if (offer.isSold)
                 {
-                    view.buyButtonLabel.text = "SATILDI";
+                    view.buyButtonLabel.text = LocalizationManager.Get("merch_sold");
                     view.buyButtonLabel.color = new Color(0.72f, 0.68f, 0.60f, 1f);
                 }
                 else if (isHealFullBlocked)
                 {
-                    view.buyButtonLabel.text = "Can Dolu";
+                    view.buyButtonLabel.text = LocalizationManager.Get("merch_full_hp");
                     view.buyButtonLabel.color = new Color(0.72f, 0.68f, 0.60f, 1f);
                 }
                 else
                 {
-                    view.buyButtonLabel.text = $"{offer.cost} Koban";
+                    view.buyButtonLabel.text = LocalizationManager.Format("merch_koban", offer.cost);
                     view.buyButtonLabel.color = canAfford ? GoldPriceColor : CrimsonUnaffordable;
                 }
             }

@@ -2,6 +2,7 @@ using System;
 using System.Globalization;
 using Game.Audio;
 using Game.Combat;
+using Game.Core;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -96,17 +97,17 @@ namespace Game.UI
             if (rewardNameText != null && spell != null)
             {
                 int strokeCount = spell.templateStrokes != null ? spell.templateStrokes.Count : 0;
-                rewardNameText.text = $"{spell.displayName}  [{FormatSpellType(spell.spellType)}]\n{strokeCount} Hamle • {spell.cooldownSeconds.ToString("0.0", CultureInfo.InvariantCulture)}s Cooldown";
+                rewardNameText.text = $"{LocalizationManager.GetSpellName(spell)}\n{LocalizationManager.Format("codex_strokes", strokeCount)} • {spell.cooldownSeconds.ToString("0.0", CultureInfo.InvariantCulture)}s";
             }
 
             if (rewardDescriptionText != null && spell != null)
             {
-                rewardDescriptionText.text = BuildSpellDescription(spell);
+                rewardDescriptionText.text = LocalizationManager.GetSpellShortEffect(spell);
             }
 
             if (claimButtonLabel != null)
             {
-                claimButtonLabel.text = "Al ve Devam Et";
+                claimButtonLabel.text = LocalizationManager.Get("chest_claim_btn");
             }
         }
 
@@ -118,7 +119,7 @@ namespace Game.UI
 
             if (headerTitleText != null)
             {
-                headerTitleText.text = "Sandık Ödülü";
+                headerTitleText.text = LocalizationManager.Get("chest_title_reward");
             }
 
             if (rewardIconImage != null)
@@ -137,17 +138,17 @@ namespace Game.UI
 
             if (rewardNameText != null)
             {
-                rewardNameText.text = "Tüm Kanji Büyüleri Açık";
+                rewardNameText.text = LocalizationManager.Get("chest_title_reward");
             }
 
             if (rewardDescriptionText != null)
             {
-                rewardDescriptionText.text = $"+{healAmount} HP yenilendi!\nSandıktan şifa iksiri çıktı.";
+                rewardDescriptionText.text = LocalizationManager.Format("chest_fallback_heal", healAmount);
             }
 
             if (claimButtonLabel != null)
             {
-                claimButtonLabel.text = "Al ve Devam Et";
+                claimButtonLabel.text = LocalizationManager.Get("chest_claim_btn");
             }
         }
 
@@ -159,7 +160,7 @@ namespace Game.UI
 
             if (headerTitleText != null)
             {
-                headerTitleText.text = "Sandık Ödülü";
+                headerTitleText.text = LocalizationManager.Get("chest_title_reward");
             }
 
             if (rewardIconImage != null)

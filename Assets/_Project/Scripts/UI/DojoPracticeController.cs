@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using Game.Audio;
 using Game.Combat;
+using Game.Core;
 using Game.Recognition;
 using UnityEngine;
 using UnityEngine.UI;
@@ -220,6 +221,7 @@ namespace Game.UI
             {
                 dojoSetupPanelRoot.SetActive(true);
             }
+            AudioManager.Instance?.PlayMusic(MusicTrack.MenuAndMap);
         }
 
         /// <summary>
@@ -296,6 +298,12 @@ namespace Game.UI
                 EnemyData chosenEnemy = (_selectedEnemyIndex >= 0 && _selectedEnemyIndex < _enemies.Count)
                     ? _enemies[_selectedEnemyIndex]
                     : null;
+
+                ArenaBackgroundController bgCtrl = FindFirstObjectByType<ArenaBackgroundController>(FindObjectsInactive.Include);
+                bgCtrl?.ApplyZoneForDojoEnemy(chosenEnemy);
+
+                bool isBoss = chosenEnemy != null && (chosenEnemy.archetype == EnemyArchetype.Boss || chosenEnemy.hasSecondPhase);
+                AudioManager.Instance?.PlayMusic(isBoss ? MusicTrack.Boss : MusicTrack.Battle, forceRestart: isBoss);
 
                 combatController.StartEncounter(chosenEnemy);
             }
@@ -398,6 +406,7 @@ namespace Game.UI
             {
                 dojoSetupPanelRoot.SetActive(true);
             }
+            AudioManager.Instance?.PlayMusic(MusicTrack.MenuAndMap);
         }
 
         private void HandleBackToMenuClicked()
@@ -563,14 +572,15 @@ namespace Game.UI
                 lbl.resizeTextMaxSize = 26;
                 lbl.raycastTarget = false;
                 string extraTag = data.flatArmor > 0
-                    ? $" | Zırh {data.flatArmor}"
-                    : (data.hasRitualCycle ? " | Ritüel"
-                    : (data.hasIronShieldCycle ? " | Demir Kalkan"
-                    : (data.hasMultiHitCycle ? " | Çift Hançer"
-                    : (data.hasSecondPhase ? " | Boss" : string.Empty))));
+                    ? LocalizationManager.Format("dojo_tag_armor", data.flatArmor)
+                    : (data.hasRitualCycle ? LocalizationManager.Get("dojo_tag_ritual")
+                    : (data.hasIronShieldCycle ? LocalizationManager.Get("dojo_tag_iron_shield")
+                    : (data.hasMultiHitCycle ? LocalizationManager.Get("dojo_tag_twin")
+                    : (data.hasSecondPhase ? LocalizationManager.Get("dojo_tag_boss") : string.Empty))));
+                string eName = LocalizationManager.GetEnemyName(data);
                 lbl.text = _enemies.Count >= 6
-                    ? $"{data.enemyName}\nHP {data.maxHp}{extraTag}"
-                    : $"{data.enemyName}  •  HP {data.maxHp}{extraTag}";
+                    ? $"{eName}\nHP {data.maxHp}{extraTag}"
+                    : $"{eName}  •  HP {data.maxHp}{extraTag}";
 
                 _enemyOptionButtons.Add(btn);
                 _enemyOptionImages.Add(bg);
@@ -611,9 +621,16 @@ namespace Game.UI
             if (modeDescriptionText != null)
             {
                 modeDescriptionText.text = _isAggressiveMode
-                    ? "Düşman saldırır; kalkan ve şifayı gerçek zamanda test et."
-                    : "Düşman saldırmaz; büyüleri ve hasarı serbestçe dene.";
+                    ? LocalizationManager.Get("dojo_aggressive_desc")
+                    : LocalizationManager.Get("dojo_passive_desc");
             }
+
+            if (passiveModeButton != null) { Text t = passiveModeButton.GetComponentInChildren<Text>(true); if (t != null) t.text = LocalizationManager.Get("dojo_passive_btn"); }
+            if (aggressiveModeButton != null) { Text t = aggressiveModeButton.GetComponentInChildren<Text>(true); if (t != null) t.text = LocalizationManager.Get("dojo_aggressive_btn"); }
+            if (startDojoButton != null) { Text t = startDojoButton.GetComponentInChildren<Text>(true); if (t != null) t.text = LocalizationManager.Get("dojo_start_btn"); }
+            if (setupBackButton != null) { Text t = setupBackButton.GetComponentInChildren<Text>(true); if (t != null) t.text = LocalizationManager.Get("camp_back"); }
+            if (backToMenuButton != null) { Text t = backToMenuButton.GetComponentInChildren<Text>(true); if (t != null) t.text = LocalizationManager.Get("dojo_back_menu"); }
+            if (changeSetupButton != null) { Text t = changeSetupButton.GetComponentInChildren<Text>(true); if (t != null) t.text = LocalizationManager.Get("dojo_change_btn"); }
         }
 
         private void CaptureOriginalHudAnchors()
@@ -649,30 +666,12 @@ namespace Game.UI
 
             if (aggressive)
             {
-                // Shift HUD bars cleanly below DojoTopBar (0.942..0.986) so nothing ever overlaps.
-                if (playerHpBarRect != null)
-                {
-                    playerHpBarRect.anchorMin = new Vector2(_origPlayerHpMin.x, 0.896f);
-                    playerHpBarRect.anchorMax = new Vector2(_origPlayerHpMax.x, 0.934f);
-                }
-
-                if (shieldIndicatorRect != null)
-                {
-                    shieldIndicatorRect.anchorMin = new Vector2(_origShieldMin.x, 0.896f);
-                    shieldIndicatorRect.anchorMax = new Vector2(_origShieldMax.x, 0.934f);
-                }
-
-                if (enemyInfoTextRect != null)
-                {
-                    enemyInfoTextRect.anchorMin = new Vector2(_origEnemyInfoMin.x, 0.866f);
-                    enemyInfoTextRect.anchorMax = new Vector2(_origEnemyInfoMax.x, 0.892f);
-                }
-
-                if (enemyHpBarRect != null)
-                {
-                    enemyHpBarRect.anchorMin = new Vector2(_origEnemyHpMin.x, 0.832f);
-                    enemyHpBarRect.anchorMax = new Vector2(_origEnemyHpMax.x, 0.864f);
-                }
+                // Shift HUD bars cleanly below DojoTopBar (0.942..0.986) with >= 22px gap,
+                // updating SafeAreaFitter base anchors so OnEnable never snaps them back.
+                SetHudRectAnchors(playerHpBarRect, new Vector2(_origPlayerHpMin.x, 0.890f), new Vector2(_origPlayerHpMax.x, 0.930f));
+                SetHudRectAnchors(shieldIndicatorRect, new Vector2(_origShieldMin.x, 0.890f), new Vector2(_origShieldMax.x, 0.930f));
+                SetHudRectAnchors(enemyInfoTextRect, new Vector2(_origEnemyInfoMin.x, 0.858f), new Vector2(_origEnemyInfoMax.x, 0.884f));
+                SetHudRectAnchors(enemyHpBarRect, new Vector2(_origEnemyHpMin.x, 0.822f), new Vector2(_origEnemyHpMax.x, 0.854f));
             }
             else
             {
@@ -698,10 +697,29 @@ namespace Game.UI
                 return;
             }
 
-            if (playerHpBarRect != null) { playerHpBarRect.anchorMin = _origPlayerHpMin; playerHpBarRect.anchorMax = _origPlayerHpMax; }
-            if (shieldIndicatorRect != null) { shieldIndicatorRect.anchorMin = _origShieldMin; shieldIndicatorRect.anchorMax = _origShieldMax; }
-            if (enemyInfoTextRect != null) { enemyInfoTextRect.anchorMin = _origEnemyInfoMin; enemyInfoTextRect.anchorMax = _origEnemyInfoMax; }
-            if (enemyHpBarRect != null) { enemyHpBarRect.anchorMin = _origEnemyHpMin; enemyHpBarRect.anchorMax = _origEnemyHpMax; }
+            SetHudRectAnchors(playerHpBarRect, _origPlayerHpMin, _origPlayerHpMax);
+            SetHudRectAnchors(shieldIndicatorRect, _origShieldMin, _origShieldMax);
+            SetHudRectAnchors(enemyInfoTextRect, _origEnemyInfoMin, _origEnemyInfoMax);
+            SetHudRectAnchors(enemyHpBarRect, _origEnemyHpMin, _origEnemyHpMax);
+        }
+
+        private static void SetHudRectAnchors(RectTransform rt, Vector2 min, Vector2 max)
+        {
+            if (rt == null)
+            {
+                return;
+            }
+
+            SafeAreaFitter safe = rt.GetComponent<SafeAreaFitter>();
+            if (safe != null)
+            {
+                safe.OverrideInitialAnchors(min, max);
+            }
+            else
+            {
+                rt.anchorMin = min;
+                rt.anchorMax = max;
+            }
         }
 
         private void ShowFeedback(Sprite icon, string message, Color textColor, float duration)

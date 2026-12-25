@@ -50,6 +50,11 @@ MonoBehaviour:
   - {fileID: 21300000, guid: 963a10749b296e54194725eea8cbf4cc, type: 3}
   - {fileID: 21300000, guid: 90eef8f6f0891e44eabd3c9ddd6e8cc0, type: 3}
   attackFrameDuration: 0.15
+  shieldFrames:
+  - {fileID: 21300000, guid: 952fe6ae99f9fa0499e9d268a7124829, type: 3}
+  - {fileID: 21300000, guid: 4e6c68c89091daa4b8bbf7a023242521, type: 3}
+  - {fileID: 21300000, guid: 864b394d5c6dab447a88f36943e16e56, type: 3}
+  shieldFrameDuration: 0.19
   attackSprite: {fileID: 21300000, guid: 459d9852b24193343b0cdde5b406acd4, type: 3}
   hurtSprite: {fileID: 21300000, guid: 24668c43d92421c48affff93fad659fa, type: 3}
   spriteOffset: {x: 0, y: 0}
